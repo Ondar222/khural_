@@ -74,7 +74,6 @@ const LegislativeMap = lazy(() => import("./pages/LegislativeMap.jsx"));
 const NewsSliderDetail = lazy(() => import("./pages/NewsSliderDetail.jsx"));
 const NewsWeekHighlights = lazy(() => import("./pages/NewsWeekHighlights.jsx"));
 const SpeakerPowers = lazy(() => import("./pages/info/SpeakerPowers.jsx"));
-const InfoContacts = lazy(() => import("./pages/info/Contacts.jsx"));
 const ChildRights = lazy(() => import("./pages/info/ChildRights.jsx"));
 const Symbols = lazy(() => import("./pages/info/Symbols.jsx"));
 const CabinetHome = lazy(() => import("./pages/cabinet/CabinetHome.jsx"));
@@ -260,7 +259,6 @@ export default function App() {
                             "/info/speaker-powers": SpeakerPowers,
                             "/info/polnomochiya-spikera": SpeakerPowers,
                             "/info/polnomochiya-speaker": SpeakerPowers,
-                            "/info/contacts": InfoContacts,
                             "/info/child-rights": ChildRights,
                             "/info/upoln-po-reb": ChildRights,
                             "/info/symbols": Symbols,

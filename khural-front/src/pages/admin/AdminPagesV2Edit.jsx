@@ -29,6 +29,31 @@ function normalizeList(res) {
   return [];
 }
 
+/**
+ * Локализованный контент страницы. Бэкенд отдаёт его и в `content`, и в
+ * `localizedContent` (в зависимости от endpoint/версии). Берём первый массив,
+ * чтобы редактор одинаково работал с обоими форматами ответа.
+ */
+function getPageContentEntries(page) {
+  for (const source of [page?.content, page?.localizedContent]) {
+    if (Array.isArray(source)) return source;
+    if (source && typeof source === "object" && source.locale) return [source];
+  }
+  return [];
+}
+
+function buildPageContentEntry({ locale, title, content, existing, blocks }) {
+  return {
+    locale,
+    title: title || "—",
+    content: content || "",
+    // PATCH /pages/:id обнуляет description, если поле не передано. Сохраняем
+    // уже существующее описание, даже если редактор его не показывает.
+    ...(existing?.description != null ? { description: existing.description } : {}),
+    ...(blocks !== undefined ? { blocks } : {}),
+  };
+}
+
 async function getPageById(id) {
   // Try the obvious endpoint first
   try {
@@ -246,14 +271,14 @@ export default function AdminPagesV2Edit({ id, canWrite, onDone }) {
             : "";
         const leaf = originalPrefixRef.current ? parts.slice(1).join("/") : slug;
 
-        const contentArray = page.content && Array.isArray(page.content) ? page.content : [];
+        const contentArray = getPageContentEntries(page);
         const ruContent = contentArray.find((c) => String(c?.locale || "").toLowerCase() === "ru") || contentArray[0] || {};
         const tyvContent = contentArray.find((c) => String(c?.locale || "").toLowerCase() === "tyv") || {};
         let blocksValue = ruContent?.blocks || [];
         if (contentArray.length && !Array.isArray(ruContent?.blocks) && contentArray[0]?.blocks) {
           blocksValue = contentArray[0].blocks;
         }
-        if (page.content && typeof page.content === "string") {
+        if (typeof page.content === "string") {
           blocksValue = [];
         }
 
@@ -350,21 +375,32 @@ export default function AdminPagesV2Edit({ id, canWrite, onDone }) {
       const titleTy = String(values.titleTy ?? "").trim();
       const contentTy = String(values.contentTy ?? "").trim();
 
+      const existingContent = getPageContentEntries(currentPageRef.current);
+      const existingByLocale = new Map(
+        existingContent.map((entry) => [String(entry?.locale || "").toLowerCase(), entry])
+      );
+
       const contentArray = [];
       if (titleRu || contentRu) {
-        contentArray.push({
-          locale: "ru",
-          title: titleRu || "—",
-          content: contentRu || "",
-          blocks: contentBlocks,
-        });
+        contentArray.push(
+          buildPageContentEntry({
+            locale: "ru",
+            title: titleRu,
+            content: contentRu,
+            existing: existingByLocale.get("ru"),
+            blocks: contentBlocks,
+          })
+        );
       }
       if (titleTy || contentTy) {
-        contentArray.push({
-          locale: "tyv",
-          title: titleTy || "—",
-          content: contentTy || "",
-        });
+        contentArray.push(
+          buildPageContentEntry({
+            locale: "tyv",
+            title: titleTy,
+            content: contentTy,
+            existing: existingByLocale.get("tyv"),
+          })
+        );
       }
       if (contentArray.length === 0) {
         message.error("Заполните хотя бы заголовок или контент для русского языка");
@@ -432,6 +468,7 @@ export default function AdminPagesV2Edit({ id, canWrite, onDone }) {
       try {
         const updated = await getPageById(id);
         if (updated) {
+          currentPageRef.current = updated;
           const updatedSlug = String(updated.slug || fullSlug);
           const updatedParts = updatedSlug.split("/").filter(Boolean);
           const updatedSection = getHeaderSectionForSlug(updatedSlug);
@@ -451,9 +488,9 @@ export default function AdminPagesV2Edit({ id, canWrite, onDone }) {
             menuTitle: updatedOverride?.menuTitle ?? menuTitle,
             submenuTitle: updatedOverride?.submenuTitle ?? submenuTitle,
           });
-          const contentArrayReload = Array.isArray(updated.content) ? updated.content : [];
+          const contentArrayReload = getPageContentEntries(updated);
           const ruReload = contentArrayReload.find((c) => String(c?.locale || "").toLowerCase() === "ru") || contentArrayReload[0] || {};
-          const tyvReload = contentArrayReload.find((c) => String(c?.locale || "").toLowerCase() === "tyv") || {};
+          const tyvReload = contentArrayReload.find((c) => String(c?.locale || "").toLowerCase() === "tyv");
           const blocksReload = normalizeBlocksForForm(ruReload?.blocks || []);
           initialBlockIdsRef.current = blocksReload
             .map((block) => block?.id)

@@ -2746,6 +2746,10 @@ export default function PageBySlug() {
           : slug;
 
   const canEdit = adminData?.canWrite && (isStaticPage || !!page?.id);
+  // Редактор страниц открывается по числовому ID. Для статических разделов
+  // раньше подставлялся slug, из-за чего ссылка «Редактировать в админке»
+  // вела на /admin/pages/edit/info/... и страница не находилась.
+  const adminPageEditId = page?.id != null ? String(page.id) : adminPageSlug;
 
   return (
     <section className="section">
@@ -2825,7 +2829,7 @@ export default function PageBySlug() {
               ) : null}
               {canEdit && (
                 <div style={{ marginTop: 20 }}>
-                  <a href={`/admin/pages/edit/${adminPageSlug}`} className="btn" style={{ fontSize: 14 }}>
+                  <a href={`/admin/pages/edit/${adminPageEditId}`} className="btn" style={{ fontSize: 14 }}>
                     Редактировать в админке →
                   </a>
                 </div>
