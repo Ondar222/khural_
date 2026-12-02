@@ -29,6 +29,14 @@ function committeeTitle(committee) {
   ).trim();
 }
 
+function legacyCommitteeIds(committee) {
+  const id = String(committee?.id ?? "");
+  const unprefixedId = id.replace(/^local-static-/, "");
+  return [...new Set([id, unprefixedId, `local-static-${unprefixedId}`])]
+    .filter(Boolean)
+    .map((legacyId) => `committee:${legacyId}`);
+}
+
 function normalizeTitle(value) {
   return String(value ?? "").replace(/\s+/g, " ").trim().toLowerCase();
 }
@@ -121,7 +129,8 @@ export function buildSectionStructureItems({
       kind: "committee-heading",
     },
     ...getStructureCommittees(committees).map((committee) => ({
-      id: `committee:${String(committee.id)}`,
+      id: `committee:${encodeURIComponent(normalizeTitle(committeeTitle(committee)))}`,
+      legacyIds: legacyCommitteeIds(committee),
       label: committeeTitle(committee),
       href: `/committee?id=${encodeURIComponent(committee.id)}`,
       group: "committees",

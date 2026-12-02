@@ -1938,11 +1938,18 @@ export const SettingsApi = {
 
 export const SectionStructureApi = {
   async getPublic() {
-    return apiFetch("/public/settings/section-layout", {
+    const options = {
       method: "GET",
       auth: false,
       quiet: true,
-    });
+      cacheMode: "no-store",
+    };
+    try {
+      return await apiFetch("/public/settings/section-layout", options);
+    } catch (error) {
+      if (error?.status !== 404) throw error;
+      return apiFetch("/settings/public/section-layout", options);
+    }
   },
 };
 

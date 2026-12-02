@@ -57,6 +57,12 @@ export function normalizeSectionStructureLayout(value, items) {
   const itemById = new Map(
     (Array.isArray(items) ? items : []).map((item) => [String(item.id), item])
   );
+  const itemIdByAlias = new Map();
+  for (const item of Array.isArray(items) ? items : []) {
+    for (const alias of Array.isArray(item.legacyIds) ? item.legacyIds : []) {
+      itemIdByAlias.set(String(alias), String(item.id));
+    }
+  }
   const used = new Set();
   const groups = Object.fromEntries(
     SECTION_STRUCTURE_GROUPS.map(({ id }) => [id, []])
@@ -65,7 +71,11 @@ export function normalizeSectionStructureLayout(value, items) {
   for (const { id: groupId } of SECTION_STRUCTURE_GROUPS) {
     const entries = Array.isArray(rawGroups[groupId]) ? rawGroups[groupId] : [];
     for (const entry of entries) {
-      const itemId = String(entry);
+      const requestedId = String(entry);
+      const itemId = itemById.has(requestedId)
+        ? requestedId
+        : itemIdByAlias.get(requestedId);
+      if (!itemId) continue;
       if (itemById.has(itemId) && !used.has(itemId)) {
         groups[groupId].push(itemId);
         used.add(itemId);
