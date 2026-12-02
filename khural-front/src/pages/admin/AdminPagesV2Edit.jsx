@@ -426,6 +426,26 @@ export default function AdminPagesV2Edit({ id, canWrite, onDone }) {
         submenuTitle,
       });
 
+      // Страховка для старых версий бэкенда: PATCH /pages/:id может перезаписать
+      // только что сохранённые переводы значениями из памяти (cascade), из-за
+      // чего TYV-перевод не сохранялся. Дублируем сохранение каждой локали через
+      // отдельный endpoint — он меняет только запись своей локали.
+      const savedPageId = saved?.id ?? id;
+      for (const entry of contentArray) {
+        try {
+          await AboutApi.updatePageContentLocale(savedPageId, entry.locale, {
+            title: entry.title,
+            content: entry.content,
+            ...(entry.description !== undefined ? { description: entry.description } : {}),
+          });
+        } catch (localeError) {
+          console.warn(
+            `[AdminPagesV2Edit] Не удалось сохранить локаль ${entry.locale}:`,
+            localeError
+          );
+        }
+      }
+
       await applyBlockUploads({
         pageId: saved?.id ?? id,
         page: saved,

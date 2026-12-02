@@ -1247,6 +1247,25 @@ export const AboutApi = {
 
     return apiFetch(`/pages/${encodeURIComponent(id)}`, { method: "PATCH", body, auth: true });
   },
+  /**
+   * Сохраняет контент одной локали через отдельный endpoint.
+   * Нужен как страховка: на старых версиях бэкенда PATCH /pages/:id
+   * перезаписывает только что сохранённые переводы старыми значениями
+   * (TypeORM cascade по localizedContent), поэтому переданный перевод
+   * не сохранялся. Этот endpoint меняет только запись нужной локали.
+   */
+  async updatePageContentLocale(id, locale, dto = {}) {
+    const loc = String(locale || "ru").toLowerCase();
+    const body = {
+      ...(dto?.title !== undefined ? { title: String(dto.title || "").trim() || "—" } : {}),
+      ...(dto?.description !== undefined ? { description: dto.description ?? null } : {}),
+      ...(dto?.content !== undefined ? { content: serializePageContent(dto.content) } : {}),
+    };
+    return apiFetch(
+      `/pages/${encodeURIComponent(id)}/content/${encodeURIComponent(loc)}`,
+      { method: "PATCH", body, auth: true }
+    );
+  },
   async savePageContent(id, content) {
     return apiFetch(`/pages/${encodeURIComponent(id)}/content`, {
       method: "POST",
