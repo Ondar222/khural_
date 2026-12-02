@@ -73,6 +73,7 @@ export default function AdminCommitteesList({
   selectedConvocationId,
   onConvocationChange,
   onToggleActive,
+  onDeleteCommittee,
   onReload,
   busy,
   canWrite,
@@ -146,6 +147,21 @@ export default function AdminCommitteesList({
   }, [items, selectedConvocationId, q]);
 
   const isCommitteeActive = (row) => normalizeBool(row?.isActive, true) !== false;
+
+  const confirmDelete = React.useCallback(
+    (row) => {
+      if (!canWrite) return;
+      Modal.confirm({
+        title: "Удалить комитет?",
+        content: `Комитет «${getCommitteeTitle(row)}» будет удалён без возможности восстановления.`,
+        okText: "Удалить",
+        okButtonProps: { danger: true },
+        cancelText: "Отмена",
+        onOk: () => onDeleteCommittee?.(row.id),
+      });
+    },
+    [canWrite, onDeleteCommittee]
+  );
 
   const importCommitteesFromJson = React.useCallback(() => {
     if (!canWrite) return;
@@ -346,7 +362,7 @@ export default function AdminCommitteesList({
     {
       title: () => <div style={{ textAlign: "center" }}>Действия</div>,
       key: "actions",
-      width: 200,
+      width: 280,
       fixed: "right",
       align: "center",
       render: (_, row) => (
@@ -370,6 +386,16 @@ export default function AdminCommitteesList({
               style={{ fontSize: 12 }}
             >
               {isCommitteeActive(row) ? "Отключить" : "Включить"}
+            </Button>
+            <Button
+              size="small"
+              danger
+              disabled={!canWrite || isSystemCommittee(row)}
+              title={isSystemCommittee(row) ? "Комитеты структуры нельзя удалить" : undefined}
+              onClick={() => confirmDelete(row)}
+              style={{ fontSize: 12 }}
+            >
+              Удалить
             </Button>
           </Space>
         </div>
@@ -504,6 +530,15 @@ export default function AdminCommitteesList({
                         onClick={() => onToggleActive?.(row, !isCommitteeActive(row))}
                       >
                         {isCommitteeActive(row) ? "Отключить" : "Включить"}
+                      </Button>
+                      <Button
+                        block
+                        danger
+                        disabled={!canWrite || isSystemCommittee(row)}
+                        title={isSystemCommittee(row) ? "Комитеты структуры нельзя удалить" : undefined}
+                        onClick={() => confirmDelete(row)}
+                      >
+                        Удалить
                       </Button>
                     </div>
                   </div>

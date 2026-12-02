@@ -33,6 +33,7 @@ import { normalizeFilesUrl } from "../utils/filesUrl.js";
 import { getDocumentFileUrl } from "../utils/documentFile.js";
 import { normalizeConvocationToCanonical, mapOldSiteConvocationIdToCanonical } from "../utils/convocationLabels.js";
 import { buildFactionOptions, buildDistrictOptions } from "../utils/deputyFilterOptions.js";
+import { normalizeBool } from "../utils/bool.js";
 
 // Минимальный интервал между перезапросами событий при возврате на вкладку (30 сек)
 const EVENTS_TAB_REFRESH_MS = 30_000;
@@ -499,12 +500,18 @@ function mergeCommitteesPreferApi(apiList, staticList) {
   const out = api.map((c) => ({ ...c }));
   const byId = new Map();
   const byNameAndConvocation = new Map();
+  const apiByName = new Map();
 
   for (const c of out) {
     const id = String(c?.id ?? "");
     if (id) byId.set(id, c);
     const nameKey = normalizeCommitteeTitle(c?.title || c?.name || c?.label || c?.description);
     const convocationKey = committeeConvocationKey(c);
+    if (nameKey) {
+      const nameEntries = apiByName.get(nameKey) || [];
+      nameEntries.push({ committee: c, convocationKey });
+      apiByName.set(nameKey, nameEntries);
+    }
     if (nameKey && convocationKey) {
       byNameAndConvocation.set(`${nameKey}|${convocationKey}`, c);
     }
@@ -519,6 +526,12 @@ function mergeCommitteesPreferApi(apiList, staticList) {
       (nameKey && convocationKey
         ? byNameAndConvocation.get(`${nameKey}|${convocationKey}`)
         : null);
+    const hiddenByInactiveApi = (apiByName.get(nameKey) || []).some(
+      ({ committee, convocationKey: apiConvocationKey }) =>
+        normalizeBool(committee?.isActive ?? committee?.is_active, true) === false &&
+        (!convocationKey || !apiConvocationKey || convocationKey === apiConvocationKey)
+    );
+    if (hiddenByInactiveApi) continue;
     if (target) {
       if (!Object.hasOwn(target, "title") && c?.title) target.title = c.title;
       if (!Object.hasOwn(target, "name") && c?.name) target.name = c.name;

@@ -1964,7 +1964,13 @@ export default function SectionPage({ title: titleProp } = {}) {
   const navLinks = React.useMemo(() => getApparatusNavLinks(t), [t]);
 
   const committeesDeduped = React.useMemo(
-    () => deduplicateCommitteesByRichness(committees || []),
+    () =>
+      deduplicateCommitteesByRichness(
+        (committees || []).filter(
+          (committee) =>
+            normalizeBool(committee?.isActive ?? committee?.is_active, true) !== false
+        )
+      ),
     [committees]
   );
 

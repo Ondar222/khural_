@@ -1623,9 +1623,46 @@ export function useAdminData() {
       message.warning("Комитеты структуры нельзя удалить.");
       return;
     }
-    message.warning("Удаление комитетов отключено. Используйте «Отключить».");
-    await updateCommittee(id, { isActive: false });
-  }, [message, updateCommittee]);
+    setBusy(true);
+    try {
+      let apiId = id;
+      if (sid.startsWith("local-")) {
+        const row = committees.find((committee) => String(committee?.id ?? "") === sid);
+        const name = normalizeCommitteeName(row?.name || row?.title);
+        const convocationKey = committeeConvocationKey(row);
+        const apiRows = await CommitteesApi.list({ all: true });
+        const matches = apiRows.filter((committee) => {
+          if (normalizeCommitteeName(committee?.name || committee?.title) !== name) {
+            return false;
+          }
+          const apiConvocationKey = committeeConvocationKey(committee);
+          return (
+            !convocationKey ||
+            !apiConvocationKey ||
+            convocationKey === apiConvocationKey
+          );
+        });
+        if (matches.length !== 1) {
+          throw new Error(
+            matches.length
+              ? "Найдено несколько комитетов с таким названием; уточните созыв."
+              : "Комитет отсутствует в базе API и не может быть удалён."
+          );
+        }
+        if (matches[0].id == null) {
+          throw new Error("API не вернул ID комитета.");
+        }
+        apiId = matches[0].id;
+      }
+      await CommitteesApi.remove(apiId);
+      message.success("Комитет удалён");
+      await reload();
+    } catch (error) {
+      message.error(`Не удалось удалить комитет: ${error?.message || "неизвестная ошибка"}`);
+    } finally {
+      setBusy(false);
+    }
+  }, [committees, message, reload]);
 
   const createCommission = React.useCallback(
     async (payload) => {

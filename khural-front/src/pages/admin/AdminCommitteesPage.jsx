@@ -56,6 +56,7 @@ export default function AdminCommitteesPage() {
         selectedConvocationId={selectedConvocationId}
         onConvocationChange={setSelectedConvocationId}
         onToggleActive={handleToggleActive}
+        onDeleteCommittee={adminData.deleteCommittee}
         onReload={adminData.reload}
         busy={adminData.busy}
         canWrite={adminData.canWrite}
