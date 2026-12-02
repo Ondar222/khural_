@@ -272,6 +272,18 @@ export default function AdminPagesV2Edit({ id, canWrite, onDone }) {
         const leaf = originalPrefixRef.current ? parts.slice(1).join("/") : slug;
 
         const contentArray = getPageContentEntries(page);
+        console.log(
+          "[AdminPagesV2Edit] Загрузка страницы",
+          {
+            id: page?.id,
+            slug: page?.slug,
+            locales: contentArray.map((c) => ({
+              locale: c?.locale,
+              title: c?.title,
+              contentLen: String(c?.content || "").length,
+            })),
+          }
+        );
         const ruContent = contentArray.find((c) => String(c?.locale || "").toLowerCase() === "ru") || contentArray[0] || {};
         const tyvContent = contentArray.find((c) => String(c?.locale || "").toLowerCase() === "tyv") || {};
         let blocksValue = ruContent?.blocks || [];
@@ -412,6 +424,18 @@ export default function AdminPagesV2Edit({ id, canWrite, onDone }) {
       const submenuTitle = String(values.submenuTitle || "").trim();
 
       const nextStatus = values.status || pageStatusOf(currentPageRef.current);
+
+      console.group("[AdminPagesV2Edit] Сохранение перевода");
+      console.log(
+        "Локали к отправке:",
+        contentArray.map((entry) => ({
+          locale: entry.locale,
+          title: entry.title,
+          contentLen: String(entry.content || "").length,
+          titleLen: String(entry.title || "").length,
+        }))
+      );
+
       const saved = await AboutApi.updatePage(id, {
         title: titleRu || contentArray[0]?.title,
         slug: fullSlug,
@@ -425,6 +449,7 @@ export default function AdminPagesV2Edit({ id, canWrite, onDone }) {
         menuTitle,
         submenuTitle,
       });
+      console.log("Ответ на PATCH /pages/:id:", saved);
 
       // Страховка для старых версий бэкенда: PATCH /pages/:id может перезаписать
       // только что сохранённые переводы значениями из памяти (cascade), из-за
@@ -433,11 +458,18 @@ export default function AdminPagesV2Edit({ id, canWrite, onDone }) {
       const savedPageId = saved?.id ?? id;
       for (const entry of contentArray) {
         try {
-          await AboutApi.updatePageContentLocale(savedPageId, entry.locale, {
+          if (typeof AboutApi.updatePageContentLocale !== "function") {
+            console.warn(
+              "[AdminPagesV2Edit] updatePageContentLocale отсутствует — вероятно, запущен старый бандл без per-locale сохранения"
+            );
+            break;
+          }
+          const localeResult = await AboutApi.updatePageContentLocale(savedPageId, entry.locale, {
             title: entry.title,
             content: entry.content,
             ...(entry.description !== undefined ? { description: entry.description } : {}),
           });
+          console.log(`Ответ на PATCH /pages/${savedPageId}/content/${entry.locale}:`, localeResult);
         } catch (localeError) {
           console.warn(
             `[AdminPagesV2Edit] Не удалось сохранить локаль ${entry.locale}:`,
@@ -445,6 +477,61 @@ export default function AdminPagesV2Edit({ id, canWrite, onDone }) {
           );
         }
       }
+
+      // Проверяем, что перевод реально лёг в базу: перечитываем страницу и
+      // сравниваем заголовок/контент каждой локали. Если бэкенд молча откатил
+      // перевод, покажем это и в консоли, и в интерфейсе.
+      try {
+        const verifiedPage = await getPageById(id);
+        const verifiedByLocale = new Map(
+          getPageContentEntries(verifiedPage).map((entry) => [
+            String(entry?.locale || "").toLowerCase(),
+            entry,
+          ])
+        );
+        const mismatches = [];
+        for (const entry of contentArray) {
+          const locale = String(entry.locale || "").toLowerCase();
+          const actual = verifiedByLocale.get(locale);
+          const expectedTitle = String(entry.title || "");
+          const actualTitle = String(actual?.title || "");
+          const expectedContentLen = String(entry.content || "").trim().length;
+          const actualContentLen = String(actual?.content || "").trim().length;
+          const titleOk = expectedTitle === actualTitle;
+          const contentOk = expectedContentLen === actualContentLen;
+          if (!actual || !titleOk || !contentOk) {
+            mismatches.push({
+              locale,
+              expectedTitle,
+              actualTitle,
+              expectedContentLen,
+              actualContentLen,
+            });
+          }
+          console.log(
+            `[AdminPagesV2Edit] Проверка локали ${locale}:`,
+            {
+              titleOk,
+              contentOk,
+              actualTitle,
+              actualContentLen,
+            }
+          );
+        }
+        if (mismatches.length > 0) {
+          console.error("[AdminPagesV2Edit] Перевод НЕ сохранился:", mismatches);
+          message.warning(
+            `Перевод не сохранился в базе (${mismatches
+              .map((m) => m.locale)
+              .join(", ")}). Подробности — в консоли браузера.`
+          );
+        } else {
+          console.log("[AdminPagesV2Edit] Перевод сохранён и подтверждён базой.");
+        }
+      } catch (verifyError) {
+        console.warn("[AdminPagesV2Edit] Не удалось проверить сохранение:", verifyError);
+      }
+      console.groupEnd();
 
       await applyBlockUploads({
         pageId: saved?.id ?? id,

@@ -12,11 +12,34 @@ const SELF_HOSTED_TOOLBAR = 'undo redo | blocks | bold italic underline striketh
 
 const FALLBACK_TIMEOUT_MS = 12000;
 
+// Применяет состояние "только чтение" к уже инициализированному редактору.
+// @tinymce/tinymce-react инициализирует редактор с disabled=true, если форма
+// ещё загружается, и при последующей смене пропа не всегда снимает этот режим —
+// поле контента остаётся недоступным для ввода. Делаем это явно.
+function applyDisabledState(editor, disabled) {
+  if (!editor) return;
+  try {
+    const supportsDisabledOption =
+      editor.options &&
+      typeof editor.options.isRegistered === 'function' &&
+      editor.options.isRegistered('disabled');
+    if (supportsDisabledOption) {
+      editor.options.set('disabled', !!disabled);
+    } else if (editor.mode && typeof editor.mode.set === 'function') {
+      editor.mode.set(disabled ? 'readonly' : 'design');
+    }
+  } catch {
+    // Игнорируем: редактор мог быть ещё не готов.
+  }
+}
+
 export default function TinyMCEEditor({ value, onChange, placeholder, height = 400, disabled, minHeight }) {
   const [useFallback, setUseFallback] = useState(false);
   const timeoutRef = useRef(null);
   const loadedRef = useRef(false);
   const editorRef = useRef(null);
+  const disabledRef = useRef(disabled);
+  disabledRef.current = disabled;
 
   // Sync external value changes to editor
   useEffect(() => {
@@ -24,6 +47,11 @@ export default function TinyMCEEditor({ value, onChange, placeholder, height = 4
       editorRef.current.setContent(value ?? '');
     }
   }, [value]);
+
+  // Синхронизируем состояние disabled после инициализации и при его изменении.
+  useEffect(() => {
+    applyDisabledState(editorRef.current, disabled);
+  }, [disabled]);
 
   const handleEditorChange = useCallback((content, editor) => {
     editorRef.current = editor;
@@ -33,6 +61,9 @@ export default function TinyMCEEditor({ value, onChange, placeholder, height = 4
   const handleInit = useCallback((_, editor) => {
     loadedRef.current = true;
     editorRef.current = editor;
+    // Если к моменту инициализации форма уже догрузилась (disabled=false),
+    // снимаем режим только-чтения, который мог выставить wrapper.
+    applyDisabledState(editor, disabledRef.current);
     if (timeoutRef.current) {
       clearTimeout(timeoutRef.current);
       timeoutRef.current = null;
