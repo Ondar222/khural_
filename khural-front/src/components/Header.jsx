@@ -70,7 +70,7 @@ const HEADER_STATIC_SECTION_LINKS = {
     { label: "mainEventsOfWeek", href: "/news/week" },
     { label: "Актуальные новости", href: "/news?section=actual" },
     { label: "Все новости", href: "/news?section=all" },
-    { label: "media", href: "/news?section=media" },
+    { label: "media", href: "/photo" },
     ...NEWS_EXTRA_LINKS.map((item) => ({
       label: item.labelKey || item.labelRu,
       href: item.href,
@@ -848,7 +848,7 @@ export default function Header() {
                 <hr />
                 <a href="/news?section=actual">{lang === "ty" ? t("hotNews") : t("Актуальные новости") || "Актуальные новости"}</a>
                 <a href="/news?section=all">{lang === "ty" ? t("allNews") : t("Все новости") || "Все новости"}</a>
-                <a href="/news?section=media">{t("media")}</a>
+                <a href="/photo">{t("media")}</a>
                 <hr />
                 {NEWS_EXTRA_LINKS.map((item) => (
                   <a key={item.href} href={item.href}>
@@ -1105,7 +1105,7 @@ export default function Header() {
             <a href="/news/week">{t("mainEventsOfWeek")}</a>
             <a href="/news?section=actual">{t("hotNews")}</a>
             <a href="/news?section=all">{t("allNews")}</a>
-            <a href="/news?section=media">{t("media")}</a>
+            <a href="/photo">{t("media")}</a>
             {NEWS_EXTRA_LINKS.map((item) => (
               <a key={item.href} href={item.href}>
                 {item.labelKey ? t(item.labelKey) : t(item.labelRu) || item.labelRu}
@@ -1655,7 +1655,7 @@ export default function Header() {
                 <RightOutlined aria-hidden="true" />
               </span>
             </a>
-            <a className="tile link" href="/news" onClick={() => setMobileOpen(false)}>
+            <a className="tile link" href="/photo" onClick={() => setMobileOpen(false)}>
               <span className="mobile-menu-link-content">
                 {t("media")}
                 <RightOutlined aria-hidden="true" />
