@@ -212,15 +212,19 @@ export default function AdminConvocationsEditor({
             </Form.Item>
           </div>
 
-          <Form.Item label="Краткое описание" name="description">
+          <Form.Item
+            label="Описание и структура созыва"
+            name="description"
+            extra="Структура хранится у этого созыва. Добавляйте таблицу, редактируйте строки и столбцы кнопками редактора; ссылки останутся кликабельными на странице."
+          >
             <TinyMCEEditor
               value={descriptionValue || ""}
               onChange={(content) => {
                 form.setFieldsValue({ description: content });
               }}
-              placeholder="Введите описание созыва..."
+              placeholder="Добавьте описание или таблицу структуры созыва..."
               disabled={loading || saving}
-              height={300}
+              height={420}
             />
           </Form.Item>
 

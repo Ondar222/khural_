@@ -3,18 +3,41 @@ export function getPreferredLocaleToken(lang) {
   return String(lang || "").toLowerCase() === "ty" ? "tyv" : "ru";
 }
 
+function getLocalizedEntries(page) {
+  const entriesByLocale = new Map();
+  const entriesWithoutLocale = [];
+
+  for (const source of [page?.content, page?.localizedContent]) {
+    const entries = Array.isArray(source)
+      ? source
+      : source && typeof source === "object" && source.locale
+        ? [source]
+        : [];
+    for (const entry of entries) {
+      const locale = String(entry?.locale || "").toLowerCase();
+      if (!locale) {
+        entriesWithoutLocale.push(entry);
+        continue;
+      }
+      entriesByLocale.set(locale, {
+        ...entriesByLocale.get(locale),
+        ...entry,
+      });
+    }
+  }
+
+  return [...entriesByLocale.values(), ...entriesWithoutLocale];
+}
+
 export function pickLocalizedContent(page, locale) {
   if (!page) return null;
   const want = String(locale || "").toLowerCase();
-  const c = page?.content;
-  if (Array.isArray(c)) {
-    if (want) {
-      const match = c.find((x) => String(x?.locale || "").toLowerCase() === want);
-      if (match) return match;
-    }
-    return c[0] || null;
+  const entries = getLocalizedEntries(page);
+  if (want) {
+    const match = entries.find((x) => String(x?.locale || "").toLowerCase() === want);
+    if (match) return match;
   }
-  return null;
+  return entries[0] || null;
 }
 
 export function extractPageTitle(page, locale, fallback = "") {
@@ -235,17 +258,17 @@ function pickNonTextBlocks(localizedEntry, content) {
 
 export function extractPageHtml(page, locale) {
   if (!page) return "";
-  const c = page?.content;
-  if (Array.isArray(c)) {
+  const entries = getLocalizedEntries(page);
+  if (entries.length > 0) {
     const lc = pickLocalizedContent(page, locale);
     let html = String(lc?.content || "").trim();
     let fromBlocks = blocksToHtml(lc?.blocks);
     if (html.length >= MIN_CONTENT_LENGTH) {
-      return appendNonTextBlocks(html, pickNonTextBlocks(lc, c));
+      return appendNonTextBlocks(html, pickNonTextBlocks(lc, entries));
     }
     if (fromBlocks && fromBlocks.length >= MIN_CONTENT_LENGTH) return fromBlocks;
     // Выбранная локаль пустая или почти пустая — показываем любую с контентом (приоритет ru)
-    const withContent = c.filter(
+    const withContent = entries.filter(
       (x) =>
         String(x?.content ?? "").trim().length >= MIN_CONTENT_LENGTH ||
         (Array.isArray(x?.blocks) && x.blocks.length > 0)
@@ -257,16 +280,40 @@ export function extractPageHtml(page, locale) {
       const fbBlocks = blocksToHtml(fallback?.blocks);
       if (fbBlocks) return fbBlocks;
     }
-    if (html) return appendNonTextBlocks(html, pickNonTextBlocks(lc, c));
+    if (html) return appendNonTextBlocks(html, pickNonTextBlocks(lc, entries));
     if (fromBlocks) return fromBlocks;
-    const anyContent = c.find((x) => String(x?.content ?? "").trim() || (Array.isArray(x?.blocks) && x.blocks.length > 0));
+    const anyContent = entries.find((x) => String(x?.content ?? "").trim() || (Array.isArray(x?.blocks) && x.blocks.length > 0));
     if (anyContent) {
       const h = String(anyContent?.content || "").trim();
-      if (h) return appendNonTextBlocks(h, pickNonTextBlocks(anyContent, c));
+      if (h) return appendNonTextBlocks(h, pickNonTextBlocks(anyContent, entries));
       return blocksToHtml(anyContent?.blocks);
     }
   }
-  if (typeof c === "string") return c.trim();
+  if (typeof page?.content === "string") return page.content.trim();
+  return String(page?.body || "").trim();
+}
+
+export function extractPageHtmlForLocale(page, locale) {
+  if (!page) return "";
+  const wantedLocale = String(locale || "").toLowerCase();
+  const entries = getLocalizedEntries(page);
+  const entry = entries.find(
+    (item) => String(item?.locale || "").toLowerCase() === wantedLocale
+  );
+  if (entry) {
+    const html = String(entry?.content || "").trim();
+    const fromBlocks = blocksToHtml(entry?.blocks);
+    if (html.length >= MIN_CONTENT_LENGTH) {
+      return appendNonTextBlocks(html, pickNonTextBlocks(entry, entries));
+    }
+    if (fromBlocks.length >= MIN_CONTENT_LENGTH) return fromBlocks;
+    if (html) return appendNonTextBlocks(html, pickNonTextBlocks(entry, entries));
+    return fromBlocks;
+  }
+
+  const pageLocale = String(page?.locale || page?.language || "").toLowerCase();
+  if (pageLocale !== wantedLocale) return "";
+  if (typeof page?.content === "string") return page.content.trim();
   return String(page?.body || "").trim();
 }
 
@@ -306,8 +353,8 @@ function isUntranslatedCopy(localizedEntry, content) {
 export function hasLocalizedPageHtml(page, locale) {
   if (!page) return false;
   const wantedLocale = String(locale || "").toLowerCase();
-  const content = page?.content;
-  if (Array.isArray(content)) {
+  const content = getLocalizedEntries(page);
+  if (content.length > 0) {
     const localized = content.find(
       (item) => String(item?.locale || "").toLowerCase() === wantedLocale
     );

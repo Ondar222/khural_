@@ -12,10 +12,10 @@ import NewsImageCarousel from "../components/NewsImageCarousel.jsx";
 import { formatNewsDateTime } from "../utils/dateFormat.js";
 import dayjs from "dayjs";
 import "dayjs/locale/ru";
-import { NEWS_EXTRA_LINKS } from "../utils/newsMenuLinks.js";
+import { NEWS_EXTRA_LINKS, NEWS_SECTION_LINKS } from "../utils/newsMenuLinks.js";
 import { useNewsCategories, categoriesFromNews } from "../hooks/useNewsCategories.js";
 import { resolveNewsCategory } from "../utils/newsCategoryAutofill.js";
-import { isMediaNews } from "../utils/newsMedia.js";
+import { PhotoAlbumsPage } from "./PhotoAlbums.jsx";
 
 const NEWS_PAGE_SIZE = 12;
 
@@ -75,6 +75,13 @@ export default function NewsArchive() {
     const id = new URLSearchParams(window.location.search || "").get("id");
     return id || null;
   });
+  const isLegacyMediaRoute = section === "media" && !selected;
+
+  React.useEffect(() => {
+    if (!isLegacyMediaRoute) return;
+    window.history.replaceState({}, "", "/photo");
+    window.dispatchEvent(new Event("app:navigate"));
+  }, [isLegacyMediaRoute]);
 
   // Перевод новостей (API) для текущего языка — ...Ty поля могут быть пустыми, тогда переводим автоматически.
   // ВАЖНО: переводим только видимые новости (текущая страница / открытая + 6 в сайдбаре),
@@ -130,12 +137,7 @@ export default function NewsArchive() {
 
   // Categories are filters, not navigation links in the sidebar.
   const newsMenuLinks = React.useMemo(() => {
-    const base = [
-      { label: "Главные события", href: "/news/week" },
-      { label: "Актуальные новости", href: "/news?section=actual" },
-      { label: "Все новости", href: "/news?section=all" },
-      { label: "Фотографии", href: "/photo" },
-    ];
+    const base = NEWS_SECTION_LINKS.map(({ label, href }) => ({ label, href }));
     const extra = NEWS_EXTRA_LINKS.map((item) => ({
       label: item.labelKey ? t(item.labelKey) : item.labelRu,
       href: item.href,
@@ -162,9 +164,6 @@ export default function NewsArchive() {
       if (section === "actual") {
         // Актуальные новости - показываем только последние (с категорией или без special фильтрации)
         // Можно фильтровать по категории или показывать все
-      } else if (section === "media") {
-        // Медиа - только новости категории «Медиа» (фотоальбомы / видеозаписи)
-        result = result.filter((n) => isMediaNews(n));
       }
       // section === "all" - показываем все новости (без дополнительной фильтрации)
 
@@ -482,6 +481,8 @@ export default function NewsArchive() {
       </section>
     );
   }
+
+  if (isLegacyMediaRoute) return <PhotoAlbumsPage />;
 
   return (
     <section className="section news-archive">

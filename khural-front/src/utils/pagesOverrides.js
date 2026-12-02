@@ -101,30 +101,33 @@ export function pickMenuLabelInfo(page, locale, { prefer = "menu" } = {}) {
 
   // Fallback: localized title from content array when available
   const want = String(locale || "").toLowerCase();
-  const c = page?.content;
-  if (Array.isArray(c) && c.length) {
-    const match = want ? c.find((x) => String(x?.locale || "").toLowerCase() === want) : null;
-    const localizedTitle = normalizeMenuTitle(match?.title);
-    if (localizedTitle) {
-      // У новых страниц бэкенд/админка иногда создаёт локаль tyv с русским же
-      // заголовком. Такую «локализацию» нельзя считать переводом: иначе на
-      // тувинской версии сайта в меню остаётся русский текст.
-      const ruEntry =
-        c.find((x) => String(x?.locale || "").toLowerCase() === "ru") || null;
-      const sourceTitle = normalizeMenuTitle(ruEntry?.title || page?.title || page?.name);
-      const looksLikeCopyOfSource =
-        want === "tyv" &&
-        sourceTitle &&
-        normalizeTitleForCompare(localizedTitle) === normalizeTitleForCompare(sourceTitle);
+  const entries = [page?.content, page?.localizedContent].flatMap((source) => {
+    if (Array.isArray(source)) return source;
+    return source && typeof source === "object" && source.locale ? [source] : [];
+  });
+  const match = want
+    ? entries.find((x) => String(x?.locale || "").toLowerCase() === want)
+    : null;
+  const localizedTitle = normalizeMenuTitle(match?.title);
+  if (localizedTitle) {
+    // У новых страниц бэкенд/админка иногда создаёт локаль tyv с русским же
+    // заголовком. Такую «локализацию» нельзя считать переводом: иначе на
+    // тувинской версии сайта в меню остаётся русский текст.
+    const ruEntry =
+      entries.find((x) => String(x?.locale || "").toLowerCase() === "ru") || null;
+    const sourceTitle = normalizeMenuTitle(ruEntry?.title || page?.title || page?.name);
+    const looksLikeCopyOfSource =
+      want === "tyv" &&
+      sourceTitle &&
+      normalizeTitleForCompare(localizedTitle) === normalizeTitleForCompare(sourceTitle);
 
-      if (!looksLikeCopyOfSource) {
-        return { label: localizedTitle, localized: true, source: "content" };
-      }
+    if (!looksLikeCopyOfSource) {
+      return { label: localizedTitle, localized: true, source: "content" };
     }
-    const fallbackTitle = normalizeMenuTitle(c[0]?.title);
-    if (fallbackTitle) {
-      return { label: fallbackTitle, localized: false, source: "content-fallback" };
-    }
+  }
+  const fallbackTitle = normalizeMenuTitle(entries[0]?.title);
+  if (fallbackTitle) {
+    return { label: fallbackTitle, localized: false, source: "content-fallback" };
   }
 
   return {

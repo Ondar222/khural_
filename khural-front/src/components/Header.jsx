@@ -5,7 +5,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { useHashRoute } from "../Router.jsx";
 import Link from "./Link.jsx";
 import { RightOutlined } from "@ant-design/icons";
-import { NEWS_EXTRA_LINKS } from "../utils/newsMenuLinks.js";
+import { NEWS_EXTRA_LINKS, NEWS_SECTION_LINKS } from "../utils/newsMenuLinks.js";
 import {
   ABOUT_SECTION_LINKS,
   STRUCTURE_SECTION_LINKS,
@@ -67,10 +67,10 @@ const HEADER_STATIC_SECTION_LINKS = {
     { label: "docsConstitution", href: "/docs/constitution" },
   ],
   news: [
-    { label: "mainEventsOfWeek", href: "/news/week" },
-    { label: "Актуальные новости", href: "/news?section=actual" },
-    { label: "Все новости", href: "/news?section=all" },
-    { label: "media", href: "/photo" },
+    ...NEWS_SECTION_LINKS.map((item) => ({
+      label: item.labelKey,
+      href: item.href,
+    })),
     ...NEWS_EXTRA_LINKS.map((item) => ({
       label: item.labelKey || item.labelRu,
       href: item.href,
@@ -153,7 +153,11 @@ function isAccountPath(href) {
 function getHrefPath(href) {
   const value = String(href || "");
   try {
-    return new URL(value, "http://localhost").pathname.replace(/\/+$/, "");
+    const url = new URL(value, "http://localhost");
+    if (url.pathname === "/news" && url.searchParams.get("section") === "media") {
+      return "/photo";
+    }
+    return url.pathname.replace(/\/+$/, "");
   } catch {
     return value.split("?")[0].replace(/\/+$/, "");
   }
@@ -368,8 +372,19 @@ export default function Header() {
       }
     };
     visit(pagesTree);
+    const visitBackendMenu = (items) => {
+      for (const item of Array.isArray(items) ? items : []) {
+        const localizedTitle = String(item?.titleTyv || item?.titleTy || "").trim();
+        const sourceTitle = String(item?.titleRu || item?.title || localizedTitle).trim();
+        if (sourceTitle && (!localizedTitle || localizedTitle === sourceTitle)) {
+          labels.push(sourceTitle);
+        }
+        visitBackendMenu(item?.children);
+      }
+    };
+    visitBackendMenu(backendMenuItems);
     return Array.from(new Set(labels));
-  }, [cmsPagesBySection, pagesTree, localeToken]);
+  }, [backendMenuItems, cmsPagesBySection, pagesTree, localeToken]);
 
   const { translateMenuLabel } = useMenuTranslation(
     menuLabelCandidates,
@@ -436,11 +451,16 @@ export default function Header() {
   const backendMenuLabel = React.useCallback(
     (item) => {
       if (lang === "ty" || lang === "tyv") {
-        return item?.titleTyv || item?.titleTy || item?.title || item?.titleRu || "";
+        const localizedTitle = String(item?.titleTyv || item?.titleTy || "").trim();
+        const sourceTitle = String(item?.titleRu || item?.title || localizedTitle).trim();
+        if (localizedTitle && sourceTitle && localizedTitle !== sourceTitle) {
+          return localizedTitle;
+        }
+        return translateMenuLabel(sourceTitle, true);
       }
       return item?.title || item?.titleRu || item?.titleTyv || "";
     },
-    [lang]
+    [lang, translateMenuLabel]
   );
   const backendMenuHref = (item) =>
     item?.url || (item?.pageSlug ? `/p/${item.pageSlug}` : "/");
@@ -844,11 +864,12 @@ export default function Header() {
             >
               <Link to="/news">{t("news")} ▾</Link>
               <div className="dropdown__menu" onMouseEnter={() => setOpenMenu("news")}>
-                <a href="/news/week">{t("mainEventsOfWeek")}</a>
-                <hr />
-                <a href="/news?section=actual">{lang === "ty" ? t("hotNews") : t("Актуальные новости") || "Актуальные новости"}</a>
-                <a href="/news?section=all">{lang === "ty" ? t("allNews") : t("Все новости") || "Все новости"}</a>
-                <a href="/photo">{t("media")}</a>
+                {NEWS_SECTION_LINKS.map((item, index) => (
+                  <React.Fragment key={item.href}>
+                    {index === 1 ? <hr /> : null}
+                    <a href={item.href}>{t(item.labelKey)}</a>
+                  </React.Fragment>
+                ))}
                 <hr />
                 {NEWS_EXTRA_LINKS.map((item) => (
                   <a key={item.href} href={item.href}>
@@ -1102,10 +1123,9 @@ export default function Header() {
           </div>
           <div className="sheet-col">
             <h3>{t("news")}</h3>
-            <a href="/news/week">{t("mainEventsOfWeek")}</a>
-            <a href="/news?section=actual">{t("hotNews")}</a>
-            <a href="/news?section=all">{t("allNews")}</a>
-            <a href="/photo">{t("media")}</a>
+            {NEWS_SECTION_LINKS.map((item) => (
+              <a key={item.href} href={item.href}>{t(item.labelKey)}</a>
+            ))}
             {NEWS_EXTRA_LINKS.map((item) => (
               <a key={item.href} href={item.href}>
                 {item.labelKey ? t(item.labelKey) : t(item.labelRu) || item.labelRu}
@@ -1637,30 +1657,14 @@ export default function Header() {
               {t("back")}
             </button>
             <div style={{ color: "#6b7280", margin: "8px 0" }}>{t("news")}</div>
-            <a className="tile link" href="/news/week" onClick={() => setMobileOpen(false)}>
-              <span className="mobile-menu-link-content">
-                {t("mainEventsOfWeek")}
-                <RightOutlined aria-hidden="true" />
-              </span>
-            </a>
-            <a className="tile link" href="/news" onClick={() => setMobileOpen(false)}>
-              <span className="mobile-menu-link-content">
-                {t("hotNews")}
-                <RightOutlined aria-hidden="true" />
-              </span>
-            </a>
-            <a className="tile link" href="/news" onClick={() => setMobileOpen(false)}>
-              <span className="mobile-menu-link-content">
-                {t("allNews")}
-                <RightOutlined aria-hidden="true" />
-              </span>
-            </a>
-            <a className="tile link" href="/photo" onClick={() => setMobileOpen(false)}>
-              <span className="mobile-menu-link-content">
-                {t("media")}
-                <RightOutlined aria-hidden="true" />
-              </span>
-            </a>
+            {NEWS_SECTION_LINKS.map((item) => (
+              <a key={item.href} className="tile link" href={item.href} onClick={() => setMobileOpen(false)}>
+                <span className="mobile-menu-link-content">
+                  {t(item.labelKey)}
+                  <RightOutlined aria-hidden="true" />
+                </span>
+              </a>
+            ))}
             {NEWS_EXTRA_LINKS.map((item) => (
               <a
                 key={item.href}

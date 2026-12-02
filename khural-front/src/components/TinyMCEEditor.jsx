@@ -8,7 +8,7 @@ const SELF_HOSTED_PLUGINS = [
   'anchor', 'autolink', 'charmap', 'codesample', 'emoticons', 'image', 'link', 'lists',
   'media', 'searchreplace', 'table', 'visualblocks', 'wordcount',
 ];
-const SELF_HOSTED_TOOLBAR = 'undo redo | blocks | bold italic underline strikethrough | link image media table | numlist bullist indent outdent | emoticons charmap | removeformat';
+const SELF_HOSTED_TOOLBAR = 'undo redo | blocks | bold italic underline strikethrough | link image media table | tableinsertrowbefore tableinsertrowafter tabledeleterow | tableinsertcolbefore tableinsertcolafter tabledeletecol | numlist bullist indent outdent | emoticons charmap | removeformat';
 
 const FALLBACK_TIMEOUT_MS = 12000;
 

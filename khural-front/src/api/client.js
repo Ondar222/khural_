@@ -1139,7 +1139,10 @@ export const AboutApi = {
   },
   async getPageBySlug(slug, { locale } = {}) {
     try {
-      return await apiFetch(`/pages/slug/${encodeURIComponent(slug)}`, {
+      const params = new URLSearchParams();
+      if (locale) params.set("locale", locale);
+      const suffix = params.toString() ? `?${params.toString()}` : "";
+      return await apiFetch(`/pages/slug/${encodeURIComponent(slug)}${suffix}`, {
         method: "GET",
         auth: false,
       });

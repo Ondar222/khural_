@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { PublicApi } from "../api/client.js";
+import { useI18n } from "../context/I18nContext.jsx";
 import { rememberTuvanText } from "../utils/translationMemory.js";
 
 /**
@@ -76,6 +77,10 @@ function parseHtmlSegments(html) {
   }
 
   return segments;
+}
+
+function normalizeTranslationComparisonText(text) {
+  return String(text ?? "").replace(/\s+/g, " ").trim().toLowerCase();
 }
 
 /**
@@ -536,8 +541,9 @@ export function useTranslation(options = {}) {
   };
 }
 
-export function useAutomaticTranslation(sourceText, enabled) {
-  const { translate } = useTranslation();
+export function useAutomaticTranslation(sourceText, enabled, comparisonText = "") {
+  const { lang, t } = useI18n();
+  const { translateBatch } = useTranslation();
   const [translatedText, setTranslatedText] = useState("");
 
   useEffect(() => {
@@ -548,9 +554,39 @@ export function useAutomaticTranslation(sourceText, enabled) {
 
     let active = true;
     setTranslatedText("");
-    translate(sourceText, "ru", "tyv")
-      .then((result) => {
-        if (active) setTranslatedText(result?.translated || "");
+    const segments = parseHtmlSegments(sourceText);
+    const sourceSegments = parseHtmlSegments(comparisonText || sourceText);
+    const sourceTextSet = new Set(
+      sourceSegments
+        .filter((segment) => segment.type === "text" && segment.content.trim())
+        .map((segment) => normalizeTranslationComparisonText(segment.content))
+    );
+    const translatedTexts = new Map();
+    const pending = [];
+
+    segments.forEach((segment) => {
+      if (segment.type !== "text" || !segment.content.trim()) return;
+      const original = segment.content.trim();
+      const staticTranslation = lang === "ty" ? t(original) : original;
+      if (staticTranslation !== original) {
+        translatedTexts.set(segment.index, staticTranslation);
+      } else if (sourceTextSet.has(normalizeTranslationComparisonText(original))) {
+        pending.push({ index: segment.index, text: original });
+      }
+    });
+
+    translateBatch(pending.map((item) => item.text), "ru", "tyv")
+      .then((results) => {
+        if (!active) return;
+        pending.forEach((item, index) => {
+          translatedTexts.set(
+            item.index,
+            results[index]?.translated || item.text
+          );
+        });
+        setTranslatedText(
+          normalizeTranslationText(reconstructHtml(segments, translatedTexts))
+        );
       })
       .catch(() => {
         if (active) setTranslatedText("");
@@ -559,7 +595,7 @@ export function useAutomaticTranslation(sourceText, enabled) {
     return () => {
       active = false;
     };
-  }, [enabled, sourceText, translate]);
+  }, [enabled, sourceText, comparisonText, lang, t, translateBatch]);
 
   return translatedText || sourceText || "";
 }

@@ -8,6 +8,7 @@ import {
   getConvocationNumber,
   mergeConvocationsPreferApi,
 } from "../utils/convocationIdentity.js";
+import { sanitizeConvocationDescription } from "../utils/convocationDescription.js";
 
 function normalizeConvocationToken(raw) {
   const s = String(raw || "").replace(/\u00A0/g, " ").trim();
@@ -366,9 +367,13 @@ export default function Convocations() {
                         </a>
                       </div>
                       {c?.description ? (
-                        <div style={{ marginTop: 8, color: "var(--muted, #6b7280)", lineHeight: 1.45 }}>
-                          {stripTags(String(c.description))}
-                        </div>
+                        <div
+                          className="convocation-description"
+                          style={{ marginTop: 8, color: "var(--muted, #6b7280)", lineHeight: 1.45 }}
+                          dangerouslySetInnerHTML={{
+                            __html: sanitizeConvocationDescription(c.description),
+                          }}
+                        />
                       ) : null}
                       {c?.stats ? (
                         <div style={{ marginTop: 8, display: "flex", gap: 16, flexWrap: "wrap", fontSize: 14 }}>

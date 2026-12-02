@@ -36,7 +36,7 @@ function normalizeList(res) {
  */
 function getPageContentEntries(page) {
   for (const source of [page?.content, page?.localizedContent]) {
-    if (Array.isArray(source)) return source;
+    if (Array.isArray(source) && source.length > 0) return source;
     if (source && typeof source === "object" && source.locale) return [source];
   }
   return [];
@@ -495,10 +495,12 @@ export default function AdminPagesV2Edit({ id, canWrite, onDone }) {
           const actual = verifiedByLocale.get(locale);
           const expectedTitle = String(entry.title || "");
           const actualTitle = String(actual?.title || "");
-          const expectedContentLen = String(entry.content || "").trim().length;
-          const actualContentLen = String(actual?.content || "").trim().length;
+          const expectedContent = String(entry.content || "").trim();
+          const actualContent = String(actual?.content || "").trim();
+          const expectedContentLen = expectedContent.length;
+          const actualContentLen = actualContent.length;
           const titleOk = expectedTitle === actualTitle;
-          const contentOk = expectedContentLen === actualContentLen;
+          const contentOk = expectedContent === actualContent;
           if (!actual || !titleOk || !contentOk) {
             mismatches.push({
               locale,

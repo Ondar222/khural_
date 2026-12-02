@@ -86,6 +86,7 @@ import { normalizeSlugAlias } from "../utils/slugAliases.js";
 import { resolveLegacyCommissionTarget } from "../utils/legacyCommissionPaths.js";
 import {
   extractPageHtml,
+  extractPageHtmlForLocale,
   extractPageTitle,
   getPreferredLocaleToken,
   hasLocalizedPageHtml,
@@ -2708,9 +2709,21 @@ export default function PageBySlug() {
                                                                                       ? INFO_PERSONNEL_KOMISSII_RESHENIYA_HTML
                                                                                       : extractPageHtml(page, locale)
           : extractPageHtml(page, locale);
+  const hasLocalizedHtml = hasLocalizedPageHtml(page, locale);
+  const russianHtml = extractPageHtmlForLocale(page, "ru");
+  const fallbackRussianHtml = isInfoContacts
+    ? INFO_CONTACTS_HTML
+    : isInfoCorruption
+      ? INFO_CORRUPTION_HTML
+      : isInfoGranisa
+        ? INFO_GRANISA_HTML
+        : "";
+  const translationComparisonHtml =
+    russianHtml || (!hasLocalizedHtml ? html : fallbackRussianHtml);
   const displayHtml = useAutomaticTranslation(
     html,
-    lang === "ty" && !hasLocalizedPageHtml(page, locale)
+    lang === "ty" && Boolean(translationComparisonHtml),
+    translationComparisonHtml
   );
   const relatedCorruptionDocuments = isCorruptionPage
     ? getCorruptionDocumentMatches(corruptionDocuments, slug, html)

@@ -9,6 +9,14 @@ export const NEWS_EXTRA_LINKS = [
   { labelKey: "Трансляции", href: "/broadcast" },
 ];
 
+/** Основные ссылки раздела новостей для шапки и бокового меню. */
+export const NEWS_SECTION_LINKS = [
+  { label: "Главные события", labelKey: "mainEventsOfWeek", href: "/news/week" },
+  { label: "Актуальные новости", labelKey: "hotNews", href: "/news?section=actual" },
+  { label: "Все новости", labelKey: "allNews", href: "/news?section=all" },
+  { label: "Фотографии", labelKey: "media", href: "/photo" },
+];
+
 /**
  * Извлекает список категорий новостей из массива новостей (как в Header).
  * @param {Array} news
@@ -29,7 +37,6 @@ export function getNewsCategoriesFromNews(news) {
 }
 
 /**
- * Порядок пунктов меню «Новости»: сначала фиксированные, потом разделитель, потом категории из API.
- * Совпадает с порядком в Header (newsCategories).
+ * Категории — это фильтры, не ссылки бокового меню.
  */
 export const NEWS_MENU_FIRST = ["Актуальные новости", "Все новости", "Медиа"];
