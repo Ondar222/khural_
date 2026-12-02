@@ -1936,6 +1936,16 @@ export const SettingsApi = {
   },
 };
 
+export const SectionStructureApi = {
+  async getPublic() {
+    return apiFetch("/public/settings/section-layout", {
+      method: "GET",
+      auth: false,
+      quiet: true,
+    });
+  },
+};
+
 // Broadcasts (трансляции) endpoints
 export const BroadcastsApi = {
   /** GET /broadcasts — список трансляций (backend синхронизирует их с VK). Без auth. */

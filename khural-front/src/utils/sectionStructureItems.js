@@ -1,0 +1,152 @@
+import { DEFAULT_STRUCTURE_COMMITTEES } from "./committeesOverrides.js";
+import { normalizeBool } from "./bool.js";
+import { sectionHref } from "./sectionLinks.js";
+
+const FACTIONS = [
+  ["faction:edinaya-rossiya", "Единая Россия"],
+  ["faction:kprf", "КПРФ"],
+  ["faction:ldpr", "ЛДПР"],
+  ["faction:novye-lyudi", "Новые люди"],
+];
+
+const RELATED_COMMITTEES = [
+  {
+    id: "related-committee:mezhregionalnye-svyazi",
+    label: "Комитет Верховного Хурала (парламента) Республики Тыва по межрегиональным связям",
+    href: "/commission?id=mezhregionalnye-svyazi",
+  },
+  {
+    id: "related-committee:smi-obshestvo",
+    label:
+      "Комитет Верховного Хурала (парламента) Республики Тыва по взаимодействию со средствами массовой информации и общественными организациями",
+    href: "/commission?id=smi-obshestvo",
+  },
+];
+
+function committeeTitle(committee) {
+  return String(
+    committee?.title || committee?.name || committee?.label || committee?.description || ""
+  ).trim();
+}
+
+function normalizeTitle(value) {
+  return String(value ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+function committeeRichness(committee) {
+  let score = String(committee?.description ?? "").trim() ? 2 : 0;
+  const convocationId =
+    committee?.convocationComittees?.id ??
+    committee?.convocation?.id ??
+    committee?.convocationId ??
+    committee?.convocation_id ??
+    committee?.convocation;
+  if (convocationId != null && convocationId !== "") score += 2;
+  if (Array.isArray(committee?.members)) score += committee.members.length;
+  return score;
+}
+
+function deduplicateCommittees(items) {
+  const byTitle = new Map();
+  for (const item of items) {
+    const key = normalizeTitle(committeeTitle(item));
+    if (!key) continue;
+    const current = byTitle.get(key);
+    if (!current || committeeRichness(item) > committeeRichness(current)) {
+      byTitle.set(key, item);
+    }
+  }
+  return [...byTitle.values()];
+}
+
+function getStructureCommittees(committees) {
+  const active = (Array.isArray(committees) ? committees : []).filter(
+    (committee) =>
+      normalizeBool(committee?.isActive ?? committee?.is_active, true) !== false
+  );
+  const byId = new Map(active.map((committee) => [String(committee?.id ?? ""), committee]));
+  const selected = [];
+  const seenIds = new Set();
+
+  for (const fallback of DEFAULT_STRUCTURE_COMMITTEES) {
+    const committee = byId.get(String(fallback.id)) || fallback;
+    const id = String(committee?.id ?? "");
+    if (id && !seenIds.has(id)) {
+      selected.push(committee);
+      seenIds.add(id);
+    }
+  }
+  for (const committee of active) {
+    const id = String(committee?.id ?? "");
+    if (id && !seenIds.has(id)) {
+      selected.push(committee);
+      seenIds.add(id);
+    }
+  }
+  return deduplicateCommittees(selected);
+}
+
+export function buildSectionStructureItems({
+  committees = [],
+  commissions = [],
+  government = [],
+} = {}) {
+  const chairperson = (Array.isArray(government) ? government : []).find(
+    (person) =>
+      typeof person?.role === "string" &&
+      person.role.toLowerCase().includes("председатель")
+  );
+  const items = [
+    {
+      id: "chairperson",
+      label: "Председатель Верховного Хурала (парламента) Республики Тыва",
+      href: chairperson?.id
+        ? `/government?type=gov&id=${encodeURIComponent(chairperson.id)}`
+        : "",
+      group: "leadership",
+      kind: "leadership",
+    },
+    ...FACTIONS.map(([id, name]) => ({
+      id,
+      label: `Фракция\n${name}`,
+      href: `/deputies?faction=${encodeURIComponent(name)}`,
+      group: "factions",
+      kind: "faction",
+    })),
+    {
+      id: "committee-section",
+      label: "Комитеты Верховного Хурала (парламента) Республики Тыва",
+      href: sectionHref("Комитеты"),
+      group: "committees",
+      kind: "committee-heading",
+    },
+    ...getStructureCommittees(committees).map((committee) => ({
+      id: `committee:${String(committee.id)}`,
+      label: committeeTitle(committee),
+      href: `/committee?id=${encodeURIComponent(committee.id)}`,
+      group: "committees",
+      kind: "committee",
+    })),
+    ...RELATED_COMMITTEES.map((committee) => ({
+      ...committee,
+      group: "relatedCommittees",
+      kind: "related-committee",
+    })),
+    ...(Array.isArray(commissions) ? commissions : []).map((commission) => ({
+      id: `commission:${String(commission?.id ?? "")}`,
+      label: String(commission?.name || "Комиссия").replace(/<[^>]*>/g, "").trim(),
+      href: `/commission?id=${encodeURIComponent(String(commission?.id ?? ""))}`,
+      group: "commissions",
+      kind: "commission",
+    })),
+    {
+      id: "apparatus",
+      label: "Аппарат Верховного Хурала (парламента) Республики Тыва",
+      href: "/apparatus",
+      group: "apparatus",
+      kind: "apparatus",
+    },
+  ];
+
+  return items.filter((item) => item.id && item.label);
+}

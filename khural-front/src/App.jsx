@@ -120,6 +120,7 @@ const AdminConvocationsEditPage = lazy(() => import("./pages/admin/AdminConvocat
 const AdminConvocationsDocumentsPage = lazy(() => import("./pages/admin/AdminConvocationsDocumentsPage.jsx"));
 const AdminConvocationsDocumentEditPage = lazy(() => import("./pages/admin/AdminConvocationsDocumentEditPage.jsx"));
 const AdminCommitteesPage = lazy(() => import("./pages/admin/AdminCommitteesPage.jsx"));
+const AdminStructurePage = lazy(() => import("./pages/admin/AdminStructurePage.jsx"));
 const AdminCommitteesCreatePage = lazy(() => import("./pages/admin/AdminCommitteesCreatePage.jsx"));
 const AdminCommitteesEditPage = lazy(() => import("./pages/admin/AdminCommitteesEditPage.jsx"));
 const AdminCommitteeReportsPage = lazy(() => import("./pages/admin/AdminCommitteeReportsPage.jsx"));
@@ -337,6 +338,7 @@ export default function App() {
                             "/admin/convocations/documents/:convocationId/create": AdminProtected(AdminConvocationsDocumentEditPage),
                             "/admin/convocations/documents/:convocationId/edit/:documentId": AdminProtected(AdminConvocationsDocumentEditPage),
                             "/admin/committees": AdminProtected(AdminCommitteesPage),
+                            "/admin/structure": AdminProtected(AdminStructurePage),
                             "/admin/committees/create": AdminProtected(AdminCommitteesCreatePage),
                             "/admin/committees/edit/:id": AdminProtected(AdminCommitteesEditPage),
                             "/admin/committee-reports": AdminProtected(AdminCommitteeReportsPage),

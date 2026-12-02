@@ -13,6 +13,7 @@ const NAV = [
   { key: "convocations", labelKey: "adminNavConvocations", label: "Созывы", href: "/admin/convocations" },
   { key: "convocations-documents", labelKey: "adminNavConvocationsDocuments", label: "Документы созывов", href: "/admin/convocations/documents" },
   { key: "committees", labelKey: "adminNavCommittees", label: "Комитеты", href: "/admin/committees" },
+  { key: "structure", labelKey: "adminNavStructure", label: "Схема структуры", href: "/admin/structure" },
   { key: "committee-reports", labelKey: "adminNavCommitteeReports", label: "Отчеты комитетов", href: "/admin/committee-reports" },
   { key: "commissions", labelKey: "adminNavCommissions", label: "Комиссии", href: "/admin/commissions" },
   { key: "deputies", labelKey: "adminNavDeputies", label: "Депутаты", href: "/admin/deputies" },

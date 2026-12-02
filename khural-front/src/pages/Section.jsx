@@ -1,6 +1,6 @@
 import React from "react";
 import { useData } from "../context/DataContext.jsx";
-import { AboutApi, ConvocationsApi, CommitteesApi, ApparatusApi, apiFetch } from "../api/client.js";
+import { AboutApi, ConvocationsApi, CommitteesApi, ApparatusApi, SectionStructureApi, apiFetch } from "../api/client.js";
 import { useI18n } from "../context/I18nContext.jsx";
 import SideNav from "../components/SideNav.jsx";
 import PersonDetail from "../components/PersonDetail.jsx";
@@ -21,15 +21,17 @@ const loaderStyles = `
     100% { transform: rotate(360deg); }
   }
 `;
-import {
-  DEFAULT_STRUCTURE_COMMITTEES,
-} from "../utils/committeesOverrides.js";
 import { EnvironmentOutlined, MailOutlined, PhoneOutlined } from "@ant-design/icons";
 import { buildFactionOptions } from "../utils/deputyFilterOptions.js";
 import {
   getConvocationNumber,
   mergeConvocationsPreferApi,
 } from "../utils/convocationIdentity.js";
+import {
+  normalizeSectionStructureLayout,
+  SECTION_STRUCTURE_UPDATED_EVENT,
+} from "../utils/sectionStructureLayout.js";
+import { buildSectionStructureItems } from "../utils/sectionStructureItems.js";
 import {
   COUNCIL_BASE_TITLE,
   COUNCIL_NAV,
@@ -1948,6 +1950,29 @@ export default function SectionPage({ title: titleProp } = {}) {
   const { t } = useI18n();
   const focus = q.get("focus");
   const [councilAgendaPreview, setCouncilAgendaPreview] = React.useState(null);
+  const [rawStructureLayout, setRawStructureLayout] = React.useState(null);
+
+  React.useEffect(() => {
+    if (titleParam) return undefined;
+    let active = true;
+    const onLayoutUpdate = (event) => {
+      if (active) setRawStructureLayout(event?.detail ?? null);
+    };
+    window.addEventListener(SECTION_STRUCTURE_UPDATED_EVENT, onLayoutUpdate);
+    SectionStructureApi.getPublic()
+      .then((response) => {
+        if (active) setRawStructureLayout(response);
+      })
+      .catch((error) => {
+        if (import.meta.env.DEV) {
+          console.warn("Could not load public section structure layout:", error?.message || error);
+        }
+      });
+    return () => {
+      active = false;
+      window.removeEventListener(SECTION_STRUCTURE_UPDATED_EVENT, onLayoutUpdate);
+    };
+  }, [titleParam]);
 
   // Inject loader styles on mount
   React.useEffect(() => {
@@ -1973,6 +1998,23 @@ export default function SectionPage({ title: titleProp } = {}) {
       ),
     [committees]
   );
+  const structureItems = React.useMemo(
+    () =>
+      buildSectionStructureItems({
+        committees: committeesDeduped,
+        commissions,
+        government,
+      }),
+    [committeesDeduped, commissions, government]
+  );
+  const structureItemsById = React.useMemo(
+    () => new Map(structureItems.map((item) => [String(item.id), item])),
+    [structureItems]
+  );
+  const structureLayout = React.useMemo(
+    () => normalizeSectionStructureLayout(rawStructureLayout, structureItems),
+    [rawStructureLayout, structureItems]
+  );
 
   // Scroll to a requested block from URL (e.g., /section?focus=committees)
   React.useEffect(() => {
@@ -1981,6 +2023,32 @@ export default function SectionPage({ title: titleProp } = {}) {
     const el = document.getElementById(id);
     if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [focus]);
+
+  const renderStructureItem = (itemId) => {
+    const item = structureItemsById.get(itemId);
+    if (!item) return null;
+    const color = item.kind === "committee" ? "green" : "blue";
+    const large = item.kind === "leadership" || item.kind === "apparatus";
+    const className = `org__item org__item--${color}${large ? " org__item--xl" : ""}`;
+    const content = item.label.split("\n").map((line, index) => (
+      <React.Fragment key={`${item.id}-${index}`}>
+        {index > 0 ? <br /> : null}
+        {line}
+      </React.Fragment>
+    ));
+    return item.href ? (
+      <a key={item.id} className={className} href={item.href}>
+        {content}
+      </a>
+    ) : (
+      <div key={item.id} className={className}>
+        {content}
+      </div>
+    );
+  };
+
+  const renderStructureGroup = (groupId) =>
+    (structureLayout.groups[groupId] || []).map(renderStructureItem);
 
   // Detail stub when title is provided
   if (titleParam) {
@@ -2846,131 +2914,25 @@ export default function SectionPage({ title: titleProp } = {}) {
             </h1>
             <div className="org org--khural">
               <div className="org__row org__row--center">
-                {(() => {
-                  const chairman = (government || []).find(
-                    (g) =>
-                      g &&
-                      g.role &&
-                      typeof g.role === "string" &&
-                      g.role.toLowerCase().includes("председатель")
-                  );
-                  if (chairman && chairman.id) {
-                    return (
-                      <a
-                        className="org__item org__item--blue org__item--xl"
-                        href={`/government?type=gov&id=${encodeURIComponent(chairman.id)}`}
-                      >
-                        Председатель Верховного Хурала (парламента) Республики Тыва
-                      </a>
-                    );
-                  }
-                  return (
-                    <div className="org__item org__item--blue org__item--xl">
-                      Председатель Верховного Хурала (парламента) Республики Тыва
-                    </div>
-                  );
-                })()}
+                {renderStructureGroup("leadership")}
               </div>
-              {/* Factions row */}
               <div className="org__row org__row--factions" id="focus-factions">
-                {["Единая Россия", "КПРФ", "ЛДПР", "Новые люди"].map((f) => (
-                  <a
-                    key={f}
-                    className="org__item org__item--blue"
-                    href={`/deputies?faction=${encodeURIComponent(f)}`}
-                  >
-                    Фракция
-                    <br />
-                    {f}
-                  </a>
-                ))}
+                {renderStructureGroup("factions")}
               </div>
-              {/* Три зоны: комитеты слева, два комитета по центру, комиссии справа */}
               <div className="org__row org__row--cols4">
                 <div className="org__col" id="focus-committees">
-                  <a
-                    className="org__item org__item--blue"
-                    href={sectionHref("Комитеты")}
-                  >
-                    Комитеты Верховного Хурала (парламента) Республики Тыва
-                  </a>
-                  {(() => {
-                    const fromContext = committeesDeduped;
-                    const byId = new Map(fromContext.map((c) => [String(c?.id ?? ""), c]));
-                    const seen = new Set();
-                    const result = [];
-                    for (const def of DEFAULT_STRUCTURE_COMMITTEES) {
-                      const c = byId.get(def.id) || def;
-                      const id = String(c?.id ?? "");
-                      if (id && !seen.has(id)) {
-                        seen.add(id);
-                        result.push(c);
-                      }
-                    }
-                    for (const c of fromContext) {
-                      const id = String(c?.id ?? "");
-                      if (id && !seen.has(id)) {
-                        seen.add(id);
-                        result.push(c);
-                      }
-                    }
-                    // В первой колонке убираем дубли по названию (одно имя — одна карточка)
-                    const byTitleKey = new Map();
-                    for (const c of result) {
-                      const key = normalizeCommitteeTitleKey(getCommitteeTitle(c));
-                      if (!key) continue;
-                      const existing = byTitleKey.get(key);
-                      if (!existing || committeeRichness(c) > committeeRichness(existing)) {
-                        byTitleKey.set(key, c);
-                      }
-                    }
-                    const dedupedResult = Array.from(byTitleKey.values());
-                    return dedupedResult.map((c) => {
-                      const title = getCommitteeTitle(c);
-                      return (
-                        <a
-                          key={c.id}
-                          className="org__item org__item--green"
-                          href={`/committee?id=${encodeURIComponent(c.id)}`}
-                        >
-                          {title}
-                        </a>
-                      );
-                    });
-                  })()}
+                  {renderStructureGroup("committees")}
                 </div>
                 <div className="org__col">
-                  <a
-                    className="org__item org__item--blue"
-                    href="/commission?id=mezhregionalnye-svyazi"
-                  >
-                    Комитет Верховного Хурала (парламента) Республики Тыва по межрегиональным связям
-                  </a>
-                  <a className="org__item org__item--blue" href="/commission?id=smi-obshestvo">
-                    Комитет Верховного Хурала (парламента) Республики Тыва по взаимодействию со
-                    средствами массовой информации и общественными организациями
-                  </a>
+                  {renderStructureGroup("relatedCommittees")}
                 </div>
                 <div className="org__col org__col--span2" id="focus-commissions">
-                  {(Array.isArray(commissions) ? commissions : []).map((item) => (
-                    <a
-                      key={item.id}
-                      className="org__item org__item--blue"
-                      href={`/commission?id=${item.id}`}
-                    >
-                      {typeof item.name === "string" && /<[^>]+>/.test(item.name)
-                        ? item.name.replace(/<[^>]*>/g, "").trim() || item.name
-                        : item.name}
-                    </a>
-                  ))}
+                  {renderStructureGroup("commissions")}
                 </div>
               </div>
-              {/* Councils anchor (same visual area for now) */}
               <div id="focus-councils" style={{ height: 1 }} />
               <div className="org__row org__row--center">
-                <a className="org__item org__item--xl org__item--blue" href="/apparatus">
-                  Аппарат Верховного Хурала (парламента) Республики Тыва
-                </a>
+                {renderStructureGroup("apparatus")}
               </div>
             </div>
           </div>

@@ -78,6 +78,7 @@ export default function AdminDashboard({
       <div className="admin-cards admin-cards--stats">
         <StatCard label={t("adminDashboardConvocations")} value={statsReady ? stats.convocations ?? 0 : "—"} href="/admin/convocations" />
         <StatCard label={t("adminDashboardCommittees")} value={statsReady ? stats.committees ?? 0 : "—"} href="/admin/committees" />
+        <StatCard label={t("adminNavStructure")} value="↕" href="/admin/structure" />
         <StatCard label={t("adminDashboardCommissions")} value={statsReady ? stats.commissions ?? 0 : "—"} href="/admin/commissions" />
         <StatCard label={t("adminDashboardDeputies")} value={statsReady ? stats.deputies ?? 0 : "—"} href="/admin/deputies" />
         <StatCard
