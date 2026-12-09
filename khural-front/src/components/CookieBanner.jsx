@@ -31,9 +31,23 @@ function readSelection() {
  */
 export default function CookieBanner() {
   const { t } = useI18n();
-  const [visible, setVisible] = React.useState(() => !hasCookieConsent());
+  // Первый рендер (и на сервере, и при гидратации) — баннер видим:
+  // localStorage/cookie недоступны на сервере. Решение читаем после монтирования,
+  // иначе React ругается на несовпадение SSR и клиента.
+  const [visible, setVisible] = React.useState(true);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
-  const [selection, setSelection] = React.useState(() => readSelection());
+  const [selection, setSelection] = React.useState(() => {
+    const initial = {};
+    COOKIE_CATEGORIES.forEach((category) => {
+      initial[category.id] = Boolean(category.required);
+    });
+    return initial;
+  });
+
+  React.useEffect(() => {
+    setSelection(readSelection());
+    setVisible(!hasCookieConsent());
+  }, []);
 
   // Ссылка «Настройки cookie» открывает форму повторно
   React.useEffect(() => {

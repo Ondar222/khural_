@@ -1,5 +1,5 @@
 import React from "react";
-import { useHashRoute } from "../Router.jsx";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useData } from "../context/DataContext.jsx";
 import { useI18n } from "../context/I18nContext.jsx";
 import { CommitteesApi } from "../api/client.js";
@@ -68,7 +68,15 @@ function getRouteBase(route) {
 }
 
 export default function Breadcrumbs() {
-  const { route, navigate } = useHashRoute();
+  const router = useRouter();
+  const pathname = usePathname() || "/";
+  const searchParams = useSearchParams();
+  const route = React.useMemo(() => {
+    const q = searchParams ? searchParams.toString() : "";
+    const base = q ? `${pathname}?${q}` : pathname;
+    const h = typeof window !== "undefined" ? window.location.hash : "";
+    return h ? `${base}${h}` : base;
+  }, [pathname, searchParams]);
   const base = getRouteBase(route);
   const { committees, slides } = useData();
   const { t, lang } = useI18n();
@@ -486,7 +494,7 @@ export default function Breadcrumbs() {
                 {c.href ? (
                   <button 
                     className="btn" 
-                    onClick={() => navigate(c.href)}
+                    onClick={() => router.push(c.href)}
                     aria-current={last ? "page" : undefined}
                   >
                     {c.label}

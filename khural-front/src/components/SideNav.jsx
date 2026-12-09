@@ -1,6 +1,6 @@
-import React from "react";
+import React, { Suspense } from "react";
 import { useI18n } from "../context/I18nContext.jsx";
-import { useHashRoute } from "../Router.jsx";
+import { usePathname, useSearchParams } from "next/navigation";
 import Link from "./Link.jsx";
 import { getPreferredLocaleToken } from "../utils/pages.js";
 import { fetchPagesTree, getCachedPagesTree } from "../utils/cmsPagesTree.js";
@@ -327,16 +327,33 @@ function filterPagesBySection(pages, section) {
 }
 
 // Reusable right-side navigation with links to key subpages
-export default function SideNav({
-  title, // Заголовок (если не указан, определяется автоматически)
+export default function SideNav(props) {
+  const pathname = usePathname() || "/";
+  return (
+    <Suspense fallback={null}>
+      <SideNavContent {...props} pathname={pathname} />
+    </Suspense>
+  );
+}
+
+function SideNavContent({
+  title,
   links: overrideLinks,
   className = "sidenav--card",
-  loadPages = false, // Новый проп: если true, загружать страницы из админки
-  section, // Раздел для фильтрации страниц (например, "news", "deputies")
-  autoSection = true, // По умолчанию автоматически определять раздел из URL
+  loadPages = false,
+  section,
+  autoSection = true,
+  pathname: pathnameFromProps,
 }) {
   const { t, lang } = useI18n();
-  const { route } = useHashRoute();
+  const currentPathname = pathnameFromProps || "/";
+  const searchParams = useSearchParams();
+  const route = React.useMemo(() => {
+    const q = searchParams ? searchParams.toString() : "";
+    const base = q ? `${currentPathname}?${q}` : currentPathname;
+    const h = typeof window !== "undefined" ? window.location.hash : "";
+    return h ? `${base}${h}` : base;
+  }, [currentPathname, searchParams]);
   const locale = getPreferredLocaleToken(lang);
   const { headerItems: backendMenuItems } = useSiteChrome();
   // Дерево страниц берём из общего кэша, чтобы при переходах между

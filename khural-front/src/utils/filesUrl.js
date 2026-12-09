@@ -1,3 +1,4 @@
+import { env } from "@/src/env.js";
 // Файлы документов раздаёт бэкенд: {CDN}/files/<uuid>, где CDN = /api
 // Старые ссылки вида /upload/iblock/... ведут на тот же домен (после импорта файлы живут у нас).
 // База пустая намеренно: ссылки остаются относительными (/upload/...), чтобы работали
@@ -211,7 +212,7 @@ export function normalizeFilesUrl(src) {
     if (uploadMatch) {
       out = buildUploadUrl(uploadMatch[1].trim());
     } else {
-      const filesBase = String(import.meta?.env?.VITE_FILES_BASE_URL || "/api")
+      const filesBase = String(env.VITE_FILES_BASE_URL || "/api")
         .trim()
         .replace(/\/+$/, "");
       const isFileLike =

@@ -1,3 +1,4 @@
+import { env } from "@/src/env.js";
 import React from "react";
 import {
   AuthApi,
@@ -111,15 +112,49 @@ function friendlyAuthError(e, fallback) {
   return errorMessage || fallback;
 }
 
+/** JWT с истёкшим exp не восстанавливаем: иначе первый же запрос даёт 401. */
+function isTokenFresh(token) {
+  const raw = String(token || "");
+  const parts = raw.split(".");
+  if (parts.length !== 3) return true; // не JWT (dev/session-*): доверяем как есть
+  try {
+    const json = atob(parts[1].replace(/-/g, "+").replace(/_/g, "/"));
+    const payload = JSON.parse(json);
+    if (!payload?.exp) return true;
+    // 30 секунд запаса, чтобы не отправить уже протухающий токен.
+    return payload.exp * 1000 > Date.now() + 30_000;
+  } catch {
+    return true;
+  }
+}
+
 export default function AuthProvider({ children }) {
-  const [token, setToken] = React.useState(() => getAuthToken());
-  const [refreshToken, setRefresh] = React.useState(() => getRefreshToken());
-  // Профиль восстанавливается синхронно вместе с токеном: при F5 на странице
-  // админки роль должна быть известна до проверки RequireAdmin.
-  const [user, setUser] = React.useState(() => (getAuthToken() ? getStoredUser() : null));
-  // Пока профиль не загружен, не делаем выводов по роли пользователя.
-  const [authLoading, setAuthLoading] = React.useState(() => Boolean(getAuthToken()));
+  // Сессию восстанавливаем после гидратации, а не в инициализаторе:
+  // localStorage недоступен на сервере, иначе SSR/клиент расходятся.
+  const [token, setToken] = React.useState("");
+  const [refreshToken, setRefresh] = React.useState("");
+  const [user, setUser] = React.useState(null);
+  // Пока сессия не восстановлена, RequireAdmin/RequireAuth ничего не решают.
+  const [authLoading, setAuthLoading] = React.useState(true);
+  const [sessionReady, setSessionReady] = React.useState(false);
   const isAuthenticated = Boolean(token);
+
+  React.useEffect(() => {
+    let storedToken = getAuthToken();
+    if (storedToken && !isTokenFresh(storedToken)) {
+      // Просроченная сессия: чистим, чтобы не ловить 401 на каждом запросе.
+      setAuthToken("");
+      setRefreshToken("");
+      storedToken = "";
+    }
+    if (storedToken) {
+      setToken(storedToken);
+      setRefresh(getRefreshToken());
+      setUser(getStoredUser());
+    }
+    setSessionReady(true);
+    if (!storedToken) setAuthLoading(false);
+  }, []);
 
   React.useEffect(() => {
     try {
@@ -174,7 +209,7 @@ export default function AuthProvider({ children }) {
   const setFakeDevSession = React.useCallback(
     (profile = {}) => {
       // Dev-only offline admin fallback to unblock UI when backend is unavailable.
-      if (!import.meta.env.DEV) return false;
+      if (!env.DEV) return false;
       const fakeToken = "dev-fake-token";
       setToken(fakeToken);
       setAuthToken(fakeToken);
@@ -227,6 +262,7 @@ export default function AuthProvider({ children }) {
 
   // Load current user profile when we have an access token
   React.useEffect(() => {
+    if (!sessionReady) return;
     if (!token) {
       setUser(null);
       setAuthLoading(false);
@@ -238,7 +274,7 @@ export default function AuthProvider({ children }) {
     if (token === "dev-fake-token" || String(token).startsWith("session-")) {
       setUser((current) => {
         if (current) return current;
-        if (token === "dev-fake-token" && import.meta.env.DEV) {
+        if (token === "dev-fake-token" && env.DEV) {
           return normalizeUser({
             id: "dev",
             email: "dev@example.org",
@@ -273,7 +309,7 @@ export default function AuthProvider({ children }) {
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [token, sessionReady]);
 
   // Keep-alive механизм: обновляем токен каждые 10 минут при активности пользователя
   React.useEffect(() => {
@@ -350,7 +386,7 @@ export default function AuthProvider({ children }) {
       } catch (e) {
         // Dev-only fallback: allow working locally without backend when specific creds are used
         if (
-          import.meta.env.DEV &&
+          env.DEV &&
           String(email).toLowerCase() === "arslanondar2003@gmail.com" &&
           String(password) === "Tc7yf6rt!"
         ) {

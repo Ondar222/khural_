@@ -1,3 +1,4 @@
+import { env } from "@/src/env.js";
 // Simple API client with auth token support and JSON helpers
 import { getConvocationNumber } from "../utils/convocationIdentity.js";
 
@@ -72,7 +73,7 @@ function resolveApiBaseUrl() {
     if (normalized) return normalized;
   }
 
-  const fromEnv = normalizeBaseUrl(import.meta.env.VITE_API_BASE_URL);
+  const fromEnv = normalizeBaseUrl(env.VITE_API_BASE_URL);
   if (fromEnv) return fromEnv;
 
   // Same-origin /api: Vite proxy (dev) или nginx (prod). Не зависеть от пустого env.
@@ -132,7 +133,7 @@ export function getApiBaseUrl() {
 
 // Календарь (события) использует тот же API, что и весь сайт — один бэкенд на всех устройствах и в админке
 // Логируем базовый URL для отладки (только в DEV)
-if (typeof window !== "undefined" && import.meta.env.DEV) {
+if (typeof window !== "undefined" && env.DEV) {
   console.log("API_BASE_URL (календарь, админка, весь сайт):", API_BASE_URL);
 }
 
@@ -288,7 +289,7 @@ export async function apiFetch(
   // Проверяем fallback только для основного API (не для calendar)
   if (!baseUrlOverride && typeof window !== "undefined" && baseUrl === window.location.origin) {
     const hostname = window.location.hostname;
-    if (import.meta.env.DEV && hostname !== "localhost" && hostname !== "127.0.0.1" && !hostname.includes("localhost")) {
+    if (env.DEV && hostname !== "localhost" && hostname !== "127.0.0.1" && !hostname.includes("localhost")) {
       console.warn("⚠️ API base URL использует текущий домен как fallback.");
       console.warn("Если API находится на другом домене, установите переменную окружения VITE_API_BASE_URL на Vercel.");
     }
@@ -419,7 +420,7 @@ export async function apiFetch(
       errorMessage = data?.message || data?.error || "Токен авторизации истек. Пожалуйста, войдите заново.";
     } else if (res.status === 400) {
       // Детальная обработка ошибок валидации (только в DEV)
-      if (import.meta.env.DEV && !quiet) {
+      if (env.DEV && !quiet) {
         console.error(`[API] 400 Bad Request для ${method} ${url}`);
         console.error(`[API] Request body:`, body ? JSON.stringify(body, null, 2) : "нет тела");
         console.error(`[API] Response data:`, data);
@@ -1420,7 +1421,7 @@ export const PersonsApi = {
       });
       return result;
     } catch (e) {
-      if (import.meta.env.DEV) {
+      if (env.DEV) {
         console.error("PersonsApi.listConvocationsAll: error:", e);
       }
       throw e;
@@ -1964,7 +1965,7 @@ export const BroadcastsApi = {
       if (Array.isArray(data?.data)) return data.data;
       return null;
     } catch (e) {
-      if (import.meta.env.DEV) {
+      if (env.DEV) {
         console.warn("BroadcastsApi.listPublic:", e?.message || e);
       }
       return null;
@@ -2008,7 +2009,7 @@ export const ConvocationsApi = {
     try {
       all = await PersonsApi.listConvocationsAll();
     } catch (primaryError) {
-      if (import.meta.env.DEV) {
+      if (env.DEV) {
         console.warn("ConvocationsApi.list: /all failed, trying /persons/convocations:", primaryError);
       }
       const qs = new URLSearchParams();
@@ -2040,7 +2041,7 @@ export const ConvocationsApi = {
       const res = await apiFetch(`/persons/convocations/${encodeURIComponent(idStr)}`, { method: "GET", auth: false });
       if (res && typeof res === "object") return res;
     } catch (e) {
-      if (import.meta.env.DEV && e?.status !== 404) {
+      if (env.DEV && e?.status !== 404) {
         console.warn("ConvocationsApi.getById: fetch by id failed, falling back to list:", e);
       }
     }

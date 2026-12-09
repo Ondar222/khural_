@@ -36,8 +36,7 @@ export default class AppErrorBoundary extends React.Component {
                 <Button
                   key="home"
                   onClick={() => {
-                    window.history.pushState({}, "", "/");
-                    window.dispatchEvent(new Event("app:navigate"));
+                    window.location.assign("/");
                   }}
                 >
                   На главную

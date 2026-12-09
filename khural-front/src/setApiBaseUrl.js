@@ -1,4 +1,5 @@
-// Рантайм-переопределение базы API. Подключается раньше всего остального (импорт в main.jsx),
+import { env } from "@/src/env.js";
+// Рантайм-переопределение базы API. Подключается раньше всего остального (импорт в app/layout.jsx),
 // src/api/client.js берёт window.__API_BASE_URL__ первым приоритетом.
 //
 // Когда nginx режет префикс /api при проксировании, можно добавить сюда хост,
@@ -21,7 +22,7 @@ function isLocalhost(hostname) {
 
   // Явное переопределение всегда важнее авто-логики.
   if (window.__API_BASE_URL__) return;
-  if (String(import.meta?.env?.VITE_API_BASE_URL || "").trim()) return;
+  if (String(env.VITE_API_BASE_URL || "").trim()) return;
 
   const hostname = window.location?.hostname;
 

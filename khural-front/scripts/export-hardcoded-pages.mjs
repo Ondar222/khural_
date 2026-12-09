@@ -19,7 +19,7 @@ const output = process.argv[2]
   ? join(process.cwd(), process.argv[2])
   : join(root, "hardcoded-pages.json");
 
-const source = readFileSync(join(root, "src/pages/PageBySlug.jsx"), "utf8");
+const source = readFileSync(join(root, "src/views/PageBySlug.jsx"), "utf8");
 const ast = parse(source, { sourceType: "module", plugins: ["jsx"] });
 const constants = new Map();
 // Идентификаторы из импортируемых модулей контента тоже могут встречаться

@@ -1,8 +1,9 @@
+import { env } from "@/src/env.js";
 import React from "react";
 import { useI18n } from "../context/I18nContext.jsx";
 import { SitesApi } from "../api/client.js";
 
-const SITES_ENABLED = String(import.meta.env.VITE_SITES_ENABLED || "").toLowerCase() === "true";
+const SITES_ENABLED = String(env.VITE_SITES_ENABLED || "").toLowerCase() === "true";
 
 export default function SitesBlock() {
   const { t } = useI18n();

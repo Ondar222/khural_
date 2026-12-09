@@ -1,3 +1,4 @@
+import { env } from "@/src/env.js";
 import React from "react";
 import { normalizeFilesUrl } from "../utils/filesUrl.js";
 import {
@@ -31,8 +32,8 @@ function getFetchUrl(pdfUrl) {
     const pageOrigin = typeof window !== "undefined" ? window.location.origin : "";
     const url = new URL(pdfUrl);
     if (url.origin === pageOrigin) return pdfUrl;
-    const apiBase = (typeof import.meta !== "undefined" && import.meta.env?.VITE_API_BASE_URL) || "";
-    const filesBase = (typeof import.meta !== "undefined" && import.meta.env?.VITE_FILES_BASE_URL) || "";
+    const apiBase = env.VITE_API_BASE_URL || "";
+    const filesBase = env.VITE_FILES_BASE_URL || "";
     for (const base of [apiBase, filesBase].filter((b) => b && String(b).startsWith("http"))) {
       try {
         const baseUrl = new URL(base);

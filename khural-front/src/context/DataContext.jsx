@@ -1,3 +1,4 @@
+import { env } from "@/src/env.js";
 import React from "react";
 import { API_BASE_URL, tryApiFetch, SliderApi, AboutApi, EventsApi, CommitteesApi, ConvocationsApi, DocumentsApi } from "../api/client.js";
 import { useI18n } from "./I18nContext.jsx";
@@ -297,7 +298,7 @@ async function fetchJson(path) {
     if (!res.ok) throw new Error("Failed " + path);
     return await res.json();
   } catch (e) {
-    if (import.meta.env.DEV) {
+    if (env.DEV) {
       console.warn("Data load error", path, e);
     }
     return [];
@@ -1033,7 +1034,7 @@ export async function enrichDeputyFromPersonInfo(dep) {
     }
     return enrichDeputyWithPersonInfo(dep, info);
   } catch (e) {
-    if (import.meta.env.DEV) {
+    if (env.DEV) {
       console.warn("Failed to enrich deputy from person info:", e);
     }
     return dep;
@@ -1141,10 +1142,13 @@ function mergeSlidesWithOverrides(baseSlides, overrides) {
   return out;
 }
 
-export default function DataProvider({ children }) {
+export default function DataProvider({ children, initialData = null }) {
   const { lang } = useI18n();
-  const [slides, setSlides] = React.useState([]);
-  const [news, setNews] = React.useState([]);
+  const seeded = initialData || {};
+  const hasSeededSlides = Array.isArray(seeded.slides) && seeded.slides.length > 0;
+  const hasSeededNews = Array.isArray(seeded.news) && seeded.news.length > 0;
+  const [slides, setSlides] = React.useState(() => (Array.isArray(seeded.slides) ? seeded.slides : []));
+  const [news, setNews] = React.useState(() => (Array.isArray(seeded.news) ? seeded.news : []));
   const [events, setEvents] = React.useState([]);
   const [deputiesBase, setDeputiesBase] = React.useState([]);
   const [factions, setFactions] = React.useState([]);
@@ -1185,9 +1189,24 @@ export default function DataProvider({ children }) {
   const [eventsReloadSeq, setEventsReloadSeq] = React.useState(0);
   const eventsRetryScheduledRef = React.useRef(false);
   const eventsLastFetchRef = React.useRef(0);
-  const [deputiesOverrides, setDeputiesOverrides] = React.useState(() => readDeputiesOverrides());
-  const [eventsOverrides, setEventsOverrides] = React.useState(() => readEventsOverrides());
-  const [slidesOverrides, setSlidesOverrides] = React.useState(() => readSliderOverrides());
+  // localStorage-оверрайды читаем после гидратации: на сервере их нет,
+  // иначе первый клиентский рендер расходится с SSR.
+  const [deputiesOverrides, setDeputiesOverrides] = React.useState(() => ({
+    created: [],
+    updatedById: {},
+    deletedIds: [],
+  }));
+  const [eventsOverrides, setEventsOverrides] = React.useState(() => ({
+    created: [],
+    updatedById: {},
+    deletedIds: [],
+  }));
+  const [slidesOverrides, setSlidesOverrides] = React.useState(() => ({
+    created: [],
+    updatedById: {},
+    deletedIds: [],
+    orderIds: [],
+  }));
 
   const markLoading = React.useCallback((key, value) => {
     setLoading((s) => ({ ...s, [key]: Boolean(value) }));
@@ -1331,9 +1350,24 @@ export default function DataProvider({ children }) {
     return promise;
   }, [markLoading, markError]);
 
+  // Данные грузим только после гидратации. Иначе обновление loading-флагов
+  // в эффекте провайдера успевает произойти до гидратации дочернего дерева
+  // и React сообщает о несовпадении SSR/клиента.
+  const [mounted, setMounted] = React.useState(false);
   React.useEffect(() => {
+    // После гидратации подхватываем локальные правки админки (localStorage).
+    setDeputiesOverrides(readDeputiesOverrides());
+    setEventsOverrides(readEventsOverrides());
+    setSlidesOverrides(readSliderOverrides());
+    setMounted(true);
+  }, []);
+
+  React.useEffect(() => {
+    if (!mounted) return;
     // Try API for slider first, fallback to local JSON
     (async () => {
+      // Слайдер уже отрисован сервером — не перезапрашиваем при первом рендере.
+      if (hasSeededSlides && reloadSeq === 0) return;
       markLoading("slides", true);
       markError("slides", null);
       const apiSlides = await SliderApi.list({ all: false }).catch(() => null);
@@ -1416,6 +1450,8 @@ export default function DataProvider({ children }) {
     })();
     // Новости берём только из API (админки), без локальных мок-данных
     (async () => {
+      // Первые новости пришли с сервера (SSR) — обновим их при reload().
+      if (hasSeededNews && reloadSeq === 0) return;
       markLoading("news", true);
       markError("news", null);
       // Добавляем timestamp для обхода кэша при перезагрузке
@@ -1880,7 +1916,7 @@ export default function DataProvider({ children }) {
         }
       } catch (e) {
         // API недоступен - используем локальные данные (логируем только в DEV)
-        if (import.meta.env.DEV) {
+        if (env.DEV) {
           console.warn("Persons API недоступен, используем локальные данные", e);
         }
         const localDeps = await fetchJson("/data/deputies.json").catch(() => []);
@@ -1966,7 +2002,7 @@ export default function DataProvider({ children }) {
         const staticCommittees = await fetchJson("/data/committees.json").catch(() => null);
         const merged = mergeCommitteesPreferApi(apiCommittees, staticCommittees);
         if (Array.isArray(merged) && merged.length > 0) {
-          if (import.meta.env.DEV) {
+          if (env.DEV) {
             const apiCount = Array.isArray(apiCommittees) ? apiCommittees.length : 0;
             const staticCount = Array.isArray(staticCommittees) ? staticCommittees.length : 0;
             console.log(
@@ -1985,7 +2021,7 @@ export default function DataProvider({ children }) {
           setCommittees(staticCommittees);
         }
       } catch (e) {
-        if (import.meta.env.DEV) {
+        if (env.DEV) {
           console.error("[DataContext] Ошибка загрузки комитетов:", e);
         }
         markError("committees", e);
@@ -2007,12 +2043,15 @@ export default function DataProvider({ children }) {
       if (Array.isArray(structure)) setAboutStructure(structure);
       markLoading("about", false);
     })();
-  }, [reloadSeq]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [reloadSeq, mounted]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Загрузка событий календаря: API — единый источник для всех устройств; при ошибке — fallback на JSON + overrides
   React.useEffect(() => {
+    if (!mounted) return;
     let cancelled = false;
-    markLoading("events", true);
+    // На первом монтировании не показываем скелетон: SSR уже отрисовал календарь,
+    // а установка loading=true до гидрирации даёт hydration mismatch.
+    if (reloadSeq > 0 || eventsReloadSeq > 0) markLoading("events", true);
     markError("events", null);
     eventsLastFetchRef.current = Date.now();
     // Без cache-buster: уникальный query обходил HTTP-кэш и выбивал rate-limit (429) на бэкенде.
@@ -2024,7 +2063,7 @@ export default function DataProvider({ children }) {
           apiEvents = await EventsApi.list(listParams);
           break;
         } catch (e) {
-          if (import.meta.env.DEV && attempt === 0) {
+          if (env.DEV && attempt === 0) {
             console.warn("Calendar API недоступен, повторная попытка…", e?.message || e);
           }
           if (attempt === 0) await new Promise((r) => setTimeout(r, 800));
@@ -2085,7 +2124,7 @@ export default function DataProvider({ children }) {
         eventsRetryScheduledRef.current = false;
         return;
       }
-      if (import.meta.env.DEV) {
+      if (env.DEV) {
         console.warn("Calendar API недоступен, используем локальные данные. Проверьте VITE_API_BASE_URL.");
       }
       const retryApiLater = () => {
@@ -2112,7 +2151,7 @@ export default function DataProvider({ children }) {
         });
     })();
     return () => { cancelled = true; };
-  }, [reloadSeq, eventsReloadSeq, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [reloadSeq, eventsReloadSeq, lang, mounted]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // При возврате на вкладку — обновить события с бэкенда, но не чаще раза в EVENTS_TAB_REFRESH_MS,
   // иначе частые переключения вкладок создают шквал запросов и упираются в rate-limit (429)

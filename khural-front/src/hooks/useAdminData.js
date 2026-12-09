@@ -1,3 +1,4 @@
+import { env } from "@/src/env.js";
 import React from "react";
 import { App } from "antd";
 import { useData } from "../context/DataContext.jsx";
@@ -17,7 +18,7 @@ import {
 } from "../api/client.js";
 import { addDeletedNewsId, readNewsOverrides } from "../utils/newsOverrides.js";
 import { addDeletedDocumentId, readDocumentsOverrides } from "../utils/documentsOverrides.js";
-import { readAdminTheme, writeAdminTheme } from "../pages/admin/adminTheme.js";
+import { readAdminTheme, writeAdminTheme } from "../views/admin/adminTheme.js";
 import { toPersonsApiBody } from "../api/personsPayload.js";
 import {
   addCreatedEvent,
@@ -737,7 +738,7 @@ export function useAdminData() {
           fallbackConv = staticConv;
         }
       } catch (e) {
-        if (import.meta.env.DEV) {
+        if (env.DEV) {
           console.warn("Failed to load convocations from /data/convocations.json:", e);
         }
       }

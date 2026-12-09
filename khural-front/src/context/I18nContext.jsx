@@ -1007,18 +1007,32 @@ export function useI18n() {
 }
 
 export default function I18nProvider({ children }) {
-  const [lang, setLang] = React.useState(() => {
+  // На сервере и при первом клиентском рендере всегда "ru": localStorage и navigator
+  // недоступны/различаются, иначе React ругается на hydration mismatch.
+  const [lang, setLang] = React.useState("ru");
+  // В StrictMode dev-режима эффекты запускаются дважды, поэтому запоминаем,
+  // что язык уже восстановлен: второй запуск не должен перечитывать localStorage,
+  // куда первый запуск мог записать "ru".
+  const restoredLangRef = React.useRef(false);
+
+  React.useEffect(() => {
+    if (restoredLangRef.current) return;
+    restoredLangRef.current = true;
     try {
       const saved = localStorage.getItem("site_lang");
-      if (saved === "ru" || saved === "ty" || saved === "tyv")
-        return saved === "tyv" ? "ty" : saved;
+      if (saved === "ru" || saved === "ty" || saved === "tyv") {
+        setLang(saved === "tyv" ? "ty" : saved);
+        return;
+      }
     } catch {}
     const docLang = typeof document !== "undefined" ? document.documentElement.lang : "";
-    if (docLang === "ty" || docLang === "ru" || docLang === "tyv")
-      return docLang === "tyv" ? "ty" : docLang;
+    if (docLang === "ty" || docLang === "ru" || docLang === "tyv") {
+      setLang(docLang === "tyv" ? "ty" : docLang);
+      return;
+    }
     const nav = (typeof navigator !== "undefined" && navigator.language) || "ru";
-    return nav.startsWith("ty") ? "ty" : "ru";
-  });
+    if (nav.startsWith("ty")) setLang("ty");
+  }, []);
 
   const [apiTranslations, setApiTranslations] = React.useState({});
 

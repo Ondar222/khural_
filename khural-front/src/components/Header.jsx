@@ -2,7 +2,7 @@ import React from "react";
 import { useA11y } from "../context/A11yContext.jsx";
 import { useI18n } from "../context/I18nContext.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
-import { useHashRoute } from "../Router.jsx";
+import { usePathname, useRouter } from "next/navigation";
 import Link from "./Link.jsx";
 import { RightOutlined } from "@ant-design/icons";
 import { NEWS_EXTRA_LINKS, NEWS_SECTION_LINKS } from "../utils/newsMenuLinks.js";
@@ -169,7 +169,8 @@ export default function Header() {
   const [openMenu, setOpenMenu] = React.useState(null); // 'vh' | 'news' | 'docs' | 'pages'
   const [mobileSection, setMobileSection] = React.useState(null);
   const { isAuthenticated, user, logout } = useAuth();
-  const { navigate } = useHashRoute();
+  const router = useRouter();
+  const pathname = usePathname() || "/";
   const { header: siteHeader, headerItems: backendMenuItems } = useSiteChrome();
 
 
@@ -280,21 +281,17 @@ export default function Header() {
     
     // Формируем новый URL с сохранением маршрута
     const newSearch = urlParams.toString();
-    const newUrl = currentPath + (newSearch ? '?' + newSearch : '');
+    const target = currentPath + (newSearch ? `?${newSearch}` : "");
     
-    // Перезагружаем страницу с сохраненным маршрутом
-    window.location.href = newUrl;
-  }, []);
+    // Переход через клиентский роутер Next.js
+    if (newSearch) router.push(target);
+    else router.push(currentPath);
+  }, [router]);
 
+  // Закрываем выдвижающееся мобильное меню при смене маршрута.
   React.useEffect(() => {
-    const onNav = () => setSheetOpen(false);
-    window.addEventListener("popstate", onNav);
-    window.addEventListener("app:navigate", onNav);
-    return () => {
-      window.removeEventListener("popstate", onNav);
-      window.removeEventListener("app:navigate", onNav);
-    };
-  }, []);
+    setSheetOpen(false);
+  }, [pathname]);
 
   React.useEffect(() => {
     const anyOpen = mobileOpen || sheetOpen;
@@ -650,7 +647,7 @@ export default function Header() {
                   <button
                     className="link-like"
                     onClick={() => {
-                      navigate("/cabinet/account");
+                      router.push("/cabinet/account");
                     }}
                   >
                     {t("personalAccount")}
@@ -660,7 +657,7 @@ export default function Header() {
                   <button
                     className="link-like"
                     onClick={() => {
-                      navigate("/admin");
+                      router.push("/admin");
                     }}
                   >
                     {t("adminNavDashboard")}
@@ -679,13 +676,13 @@ export default function Header() {
               <>
                 <button
                   className="btn btn--primary link-like"
-                  onClick={() => navigate("/login")}
+                  onClick={() => router.push("/login")}
                 >
                   {t("login")}
                 </button>
                 <button
                   className="btn link-like"
-                  onClick={() => navigate("/register")}
+                  onClick={() => router.push("/register")}
                 >
                   {t("register")}
                 </button>
@@ -1255,7 +1252,7 @@ export default function Header() {
                     <button
                       className="btn mobile-auth__btn mobile-auth__btn--primary"
                       onClick={() => {
-                        navigate("/cabinet/account");
+                        router.push("/cabinet/account");
                         setMobileOpen(false);
                       }}
                       style={{ width: "80%" }}
@@ -1267,7 +1264,7 @@ export default function Header() {
                     <button
                       className="btn mobile-auth__btn mobile-auth__btn--outline"
                       onClick={() => {
-                        navigate("/admin");
+                        router.push("/admin");
                         setMobileOpen(false);
                       }}
                       style={{ width: "80%" }}
@@ -1291,7 +1288,7 @@ export default function Header() {
                   <button
                     className="btn mobile-auth__btn mobile-auth__btn--primary"
                     onClick={() => {
-                      navigate("/login");
+                      router.push("/login");
                       setMobileOpen(false);
                     }}
                     style={{ width: "80%" }}
@@ -1301,7 +1298,7 @@ export default function Header() {
                   <button
                     className="btn mobile-auth__btn mobile-auth__btn--outline"
                     onClick={() => {
-                      navigate("/register");
+                      router.push("/register");
                       setMobileOpen(false);
                     }}
                     style={{ width: "80%" }}

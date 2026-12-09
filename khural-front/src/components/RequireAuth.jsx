@@ -11,12 +11,14 @@ function safeNextPath(next) {
 }
 
 export default function RequireAuth({ children }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, authLoading } = useAuth();
   const { navigate } = useHashRoute();
   const redirectRef = React.useRef(false);
   const lastRouteRef = React.useRef("");
 
   React.useEffect(() => {
+    // Сессия ещё восстанавливается — не уводим на логин раньше времени.
+    if (authLoading) return;
     if (isAuthenticated) {
       redirectRef.current = false;
       lastRouteRef.current = "";
@@ -38,11 +40,9 @@ export default function RequireAuth({ children }) {
     redirectRef.current = true;
     lastRouteRef.current = base;
     navigate(`/login?next=${encodeURIComponent(next)}`);
-  }, [isAuthenticated, navigate]);
+  }, [isAuthenticated, authLoading, navigate]);
 
+  if (authLoading) return null;
   if (!isAuthenticated) return null;
   return <>{children}</>;
 }
-
-
-

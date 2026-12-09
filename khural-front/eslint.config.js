@@ -2,12 +2,11 @@ import js from "@eslint/js";
 import globals from "globals";
 import react from "eslint-plugin-react";
 import reactHooks from "eslint-plugin-react-hooks";
-import reactRefresh from "eslint-plugin-react-refresh";
 import prettier from "eslint-config-prettier";
 
 export default [
   {
-    ignores: ["dist/**", "node_modules/**", "public/**"],
+    ignores: ["dist/**", ".next/**", "node_modules/**", "public/**", "_tmp_*"],
   },
   js.configs.recommended,
   prettier,
@@ -27,7 +26,6 @@ export default [
     plugins: {
       react,
       "react-hooks": reactHooks,
-      "react-refresh": reactRefresh,
     },
     settings: {
       react: { version: "detect" },
@@ -45,20 +43,29 @@ export default [
       "react-hooks/rules-of-hooks": "warn",
       "react/react-in-jsx-scope": "off",
       "react/prop-types": "off",
-      // Not critical for this project (we export hooks from some files)
-      "react-refresh/only-export-components": "off",
     },
   },
   {
-    // Node-скрипты (сборка/импорт данных) используют Node.js API, а не браузерные глобалы.
-    files: ["**/*.cjs", "scripts/**/*.js", "vite.config.js", "eslint.config.js"],
+    // Node-скрипты (сборка/импорт данных) и серверный код Next.js используют
+    // Node.js API (process, console, fetch, setTimeout и т.д.). Мерджим с браузерными
+    // глобалами, т.к. клиентские компоненты Next.js живут в app/ и src/.
+    files: [
+      "**/*.cjs",
+      "**/*.mjs",
+      "scripts/**/*.js",
+      "scripts/**/*.mjs",
+      "src/server/**/*.{js,jsx}",
+      "src/env.js",
+      "app/**/*.{js,jsx}",
+      "next.config.mjs",
+      "eslint.config.js",
+    ],
     languageOptions: {
       globals: {
+        ...globals.browser,
+        ...globals.es2021,
         ...globals.node,
       },
     },
   },
 ];
-
-
-
