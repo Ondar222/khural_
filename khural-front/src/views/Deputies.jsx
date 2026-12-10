@@ -36,7 +36,7 @@ function deputyMatchesDistrict(deputy, districtName) {
   return getDistrictsFromBio(bio).some((district) => districtNamesMatch(district, districtName));
 }
 
-const CONVOCATION_ORDER = ["VIII", "VII", "VI", "V", "IV", "III", "II", "I", "Все"];
+const CONVOCATION_ORDER = ["IV", "III", "II", "I", "Все"];
 
 export default function Deputies() {
   const {

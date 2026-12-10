@@ -11,6 +11,10 @@ import TinyMCEEditor from "../../components/TinyMCEEditor.jsx";
 import { normalizeFilesUrl } from "../../utils/filesUrl.js";
 import { AlertIcon } from "../../components/icons/LinearIcons.jsx";
 import { getConvocationNumber } from "../../utils/convocationIdentity.js";
+import {
+  formatConvocationLabelWithYears,
+  mapOldSiteConvocationIdToCanonical,
+} from "../../utils/convocationLabels.js";
 
 function pickFirstLink(v) {
   if (!v) return "";
@@ -151,6 +155,7 @@ function normalizeInitial(d) {
   const row = d && typeof d === "object" ? d : {};
   const biographyRaw = row.biography || row.bio || row.description || "";
   const receptionRaw = row.receptionSchedule || row.reception_schedule || "";
+  const isActive = row.isActive ?? row.is_active;
   const receptionText =
     typeof receptionRaw === "string"
       ? receptionRaw
@@ -184,9 +189,10 @@ function normalizeInitial(d) {
       }
       return [];
     })(),
-    mandateEnded: Boolean(row.mandateEnded ?? row.mandate_ended),
+    mandateEnded:
+      Boolean(row.mandateEnded ?? row.mandate_ended) || isActive === false || isActive === "false",
     isDeceased: Boolean(row.isDeceased ?? row.is_deceased),
-    isActive: row.isActive !== undefined ? Boolean(row.isActive) : (row.is_active !== undefined ? Boolean(row.is_active) : true),
+    isActive: isActive !== undefined ? Boolean(isActive) : true,
     structureType: row.structureType || row.structure_type || "",
     role: row.role || "",
     // API can store HTML as escaped text; decode so admin sees real tags (<p>..</p>).
@@ -196,6 +202,17 @@ function normalizeInitial(d) {
     address: row.address || row.contacts?.address || "",
     receptionSchedule: decodeHtmlEntities(receptionText),
   };
+}
+
+function getConvocationOptionLabel(convocation) {
+  const rawId =
+    convocation && typeof convocation === "object" ? convocation.id : convocation;
+  const number =
+    getConvocationNumber(convocation) ||
+    mapOldSiteConvocationIdToCanonical(rawId);
+  if (number) return formatConvocationLabelWithYears(number);
+  if (typeof convocation === "string") return convocation;
+  return String(convocation?.name || convocation?.title || convocation?.number || `Созыв ${convocation?.id ?? ""}`).trim();
 }
 
 export default function AdminDeputyEditor({ mode, deputyId, canWrite }) {
@@ -590,7 +607,7 @@ export default function AdminDeputyEditor({ mode, deputyId, canWrite }) {
       // Explicitly preserve status fields as booleans
       body.mandateEnded = Boolean(body.mandateEnded);
       body.isDeceased = Boolean(body.isDeceased);
-      body.isActive = body.isActive !== undefined ? Boolean(body.isActive) : true;
+      body.isActive = !body.mandateEnded && !body.isDeceased;
       if (body.isDeceased) {
         body.mandateEnded = true;
         body.isActive = false;
@@ -1013,12 +1030,11 @@ export default function AdminDeputyEditor({ mode, deputyId, canWrite }) {
                         ...(Array.isArray(convocations) ? convocations : []).map((c) => {
                           // Поддерживаем оба формата: строки и объекты
                           if (typeof c === "string") {
-                            return { value: c, label: c };
+                            return { value: c, label: getConvocationOptionLabel(c) };
                           }
                           if (c && typeof c === "object") {
                             const id = String(c.id ?? c.name ?? "");
-                            const name = String(c.name || c.title || `Созыв ${c.id}`);
-                            return { value: id, label: name };
+                            return { value: id, label: getConvocationOptionLabel(c) };
                           }
                           return null;
                         }).filter((c) => c && c.value),

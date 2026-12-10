@@ -164,7 +164,7 @@ export default function Breadcrumbs() {
         const sp = new URLSearchParams((route || "").split("?")[1]);
         const status = String(sp.get("status") || "").toLowerCase();
         if (status === "ended") {
-          crumbs.push({ label: t("Депутаты (прекратившие полномочия)") });
+          crumbs.push({ label: t("Депутаты завершившие полномочия") });
           return crumbs;
         }
       } catch {}

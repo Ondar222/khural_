@@ -15,10 +15,15 @@ const RUSSIAN_ORDINALS = [
 export function getConvocationNumber(value) {
   const candidates =
     value && typeof value === "object"
-      ? [value.number, value.name, value.title, value.id]
-      : [value];
+      ? [
+          { value: value.number, allowArabicOrdinal: true },
+          { value: value.name, allowArabicOrdinal: true },
+          { value: value.title, allowArabicOrdinal: true },
+          { value: value.id, allowArabicOrdinal: false },
+        ]
+      : [{ value, allowArabicOrdinal: false }];
 
-  for (const candidate of candidates) {
+  for (const { value: candidate, allowArabicOrdinal } of candidates) {
     const text = String(candidate ?? "").trim();
     if (!text) continue;
 
@@ -27,6 +32,14 @@ export function getConvocationNumber(value) {
 
     const ordinalIndex = RUSSIAN_ORDINALS.findIndex((pattern) => pattern.test(text));
     if (ordinalIndex >= 0) return ROMAN_NUMERALS[ordinalIndex];
+
+    if (allowArabicOrdinal) {
+      const arabicOrdinal = text.match(/^(?:созыв\s*)?(\d{1,2})(?:\s*созыв)?$/i);
+      const number = arabicOrdinal ? Number(arabicOrdinal[1]) : 0;
+      if (number >= 1 && number <= ROMAN_NUMERALS.length) {
+        return ROMAN_NUMERALS[number - 1];
+      }
+    }
   }
 
   return "";

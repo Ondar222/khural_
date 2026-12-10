@@ -64,7 +64,7 @@ export function getConvocationYears(token) {
 }
 
 /** Канонические созывы для фильтра (остальные варианты приводятся к ним). */
-export const CANONICAL_CONVOCATIONS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"];
+export const CANONICAL_CONVOCATIONS = ["I", "II", "III", "IV"];
 
 /** Русские порядковые названия созывов → римский токен (из API приходят «Первый созыв» и т.п.). */
 const RUSSIAN_CONVOCATION_NAMES = {

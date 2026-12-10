@@ -56,7 +56,7 @@ export const STRUCTURE_SECTION_LINKS = [
 ];
 
 /** Ссылки на депутатов по созывам — общие для Header (desktop/mega/mobile) и бокового меню. */
-export const DEPUTY_CONVOCATION_LINKS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"].map(
+export const DEPUTY_CONVOCATION_LINKS = ["I", "II", "III", "IV"].map(
   (convocation) => ({
     label: `Депутаты ${convocation} созыва`,
     href: `/deputies?convocation=${encodeURIComponent(convocation)}`,

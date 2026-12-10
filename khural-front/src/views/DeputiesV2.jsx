@@ -49,7 +49,32 @@ function deputyMatchesDistrict(deputy, districtName) {
   );
 }
 
-const CONVOCATION_ORDER = ["VIII", "VII", "VI", "V", "IV", "III", "II", "I", "Все"];
+function normalizeDeputySearchText(value) {
+  return String(value ?? "")
+    .toLocaleLowerCase("ru-RU")
+    .replace(/ё/g, "е")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function deputyMatchesSearch(deputy, query) {
+  if (!query) return true;
+  const name = [
+    deputy?.name,
+    deputy?.fullName,
+    deputy?.full_name,
+    deputy?.surname,
+    deputy?.firstName,
+    deputy?.first_name,
+    deputy?.middleName,
+    deputy?.middle_name,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return normalizeDeputySearchText(name).includes(query);
+}
+
+const CONVOCATION_ORDER = ["IV", "III", "II", "I", "Все"];
 const STORAGE_KEY = "khural_deputies_overrides_v1";
 const STATUS_OPTIONS = [
   { value: "active", label: "Действующие" },
@@ -109,6 +134,7 @@ function getFiltersFromRoute(route) {
     committeeId: params.get("committee") || "Все",
     faction: params.get("faction") || "Все",
     district: params.get("district") || "Все",
+    searchQuery: params.get("q") || "",
   };
 }
 
@@ -276,7 +302,10 @@ function normalizeApiDeputy(p) {
     convocation,
     convocationNumber: convocation,
     convocations,
-    mandateEnded: Boolean(p.mandateEnded ?? p.mandate_ended ?? p.isActive === false),
+    mandateEnded:
+      Boolean(p.mandateEnded ?? p.mandate_ended) ||
+      p.isActive === false ||
+      p.is_active === false,
     isDeceased: Boolean(p.isDeceased ?? p.is_deceased),
     contacts,
     photo,
@@ -421,20 +450,16 @@ export default function DeputiesV2() {
     const convocation = params.get("convocation");
     const status = params.get("status");
 
-    if (pathname === '/deputies/ended') return "Депутаты (завершившие полномочия)";
+    if (pathname === '/deputies/ended') return "Депутаты завершившие полномочия";
     
     if (pathname === '/deputies') {
-      if (status === 'ended') return "Депутаты прекратившие полномочия";
+      if (status === 'ended') return "Депутаты завершившие полномочия";
       if (status === 'active') return "Действующие депутаты";
       // Если явно выбраны "Все" созывы
       if (convocation === 'Все') return "Депутаты всех созывов";
       // Если выбран конкретный созыв (не Все и не пустой)
       if (convocation && convocation !== 'Все') {
         const convocationDecoded = decodeURIComponent(convocation);
-        if (convocationDecoded === 'VIII') return "Депутаты VIII созыва";
-        if (convocationDecoded === 'VII') return "Депутаты VII созыва";
-        if (convocationDecoded === 'VI') return "Депутаты VI созыва";
-        if (convocationDecoded === 'V') return "Депутаты V созыва";
         if (convocationDecoded === 'IV') return "Депутаты IV созыва";
         if (convocationDecoded === 'III') return "Депутаты III созыва";
         if (convocationDecoded === 'II') return "Депутаты II созыва";
@@ -503,7 +528,9 @@ export default function DeputiesV2() {
           .map((c) => {
             if (typeof c === "string") return normalizeConvocationToken(c);
             if (c && typeof c === "object") {
-              const name = c.name || c.title || c.label || String(c);
+              const fromId = mapOldSiteConvocationIdToCanonical(c.id);
+              if (fromId) return fromId;
+              const name = c.number || c.name || c.title || c.label || String(c);
               return normalizeConvocationToken(name);
             }
             return normalizeConvocationToken(String(c || ""));
@@ -620,7 +647,13 @@ export default function DeputiesV2() {
     return out;
   }, []);
 
-  const isEndedDeputy = React.useCallback((d) => Boolean(d?.mandateEnded || d?.isDeceased), []);
+  const isEndedDeputy = React.useCallback(
+    (d) =>
+      Boolean(d?.mandateEnded || d?.mandate_ended || d?.isDeceased || d?.is_deceased) ||
+      d?.isActive === false ||
+      d?.is_active === false,
+    []
+  );
 
   // Filters per structure
   // Default: show all deputies (all convocations, all statuses).
@@ -628,13 +661,14 @@ export default function DeputiesV2() {
   const [committeeId, setCommitteeId] = React.useState(initialFilters.committeeId);
   const [faction, setFaction] = React.useState(initialFilters.faction);
   const [district, setDistrict] = React.useState(initialFilters.district);
+  const [searchQuery, setSearchQuery] = React.useState(initialFilters.searchQuery);
   // Direct visits to /deputies show all deputies; explicit status filters narrow the list.
   const [status, setStatus] = React.useState(initialFilters.status);
 
   // Reset page when filters change
   React.useEffect(() => {
     setPage(1);
-  }, [convocation, status, committeeId, faction, district]);
+  }, [convocation, status, committeeId, faction, district, searchQuery]);
 
   const districts = React.useMemo(() => {
     const toStr = (item) => {
@@ -665,10 +699,25 @@ export default function DeputiesV2() {
     return ["Все", ...merged];
   }, [apiDistricts, structureDistricts, deputies]);
 
-  // В фильтре и боковом меню доступны все созывы (I–VIII), включая те, по которым пока нет данных.
-  const convocations = React.useMemo(() => ["Все", ...CONVOCATION_ORDER.filter((c) => c !== "Все")], []);
+  // Use the admin convocation list when available, but never expose V–VIII on the deputies page.
+  const convocations = React.useMemo(() => {
+    const sources = [
+      ...(Array.isArray(apiConvocations) ? apiConvocations : []),
+      ...(Array.isArray(structureConvocations) ? structureConvocations : []),
+    ];
+    const available = new Set(
+      sources.map(normalizeConvocationToken).filter((token) => CONVOCATION_ORDER.includes(token) && token !== "Все")
+    );
+    const hasSource = sources.length > 0;
+    return [
+      "Все",
+      ...CONVOCATION_ORDER.filter(
+        (token) => token !== "Все" && (!hasSource || available.has(token))
+      ),
+    ];
+  }, [apiConvocations, structureConvocations]);
 
-  // Некорректное значение из URL возвращаем к «Все». Известные созывы (I–VIII) сохраняем даже когда
+  // Некорректное или удаленное из списка значение из URL возвращаем к «Все». Известные созывы (I–IV) сохраняем даже когда
   // по ним нет депутатов — иначе ссылки бокового меню молча сбрасывались бы на «Все созывы».
   React.useEffect(() => {
     if (convocation !== "Все" && !CONVOCATION_ORDER.includes(convocation)) {
@@ -722,11 +771,13 @@ export default function DeputiesV2() {
 
   const filtered = React.useMemo(() => {
     const base = Array.isArray(deputies) ? deputies : [];
+    const query = normalizeDeputySearchText(searchQuery);
     return base.filter((d) => {
       const ended = isEndedDeputy(d);
       if (status === "active" && ended) return false;
       if (status === "ended" && !ended) return false;
 
+      if (!deputyMatchesSearch(d, query)) return false;
       if (faction !== "Все" && !deputyMatchesFaction(d, faction)) return false;
       if (district !== "Все" && !deputyMatchesDistrict(d, district)) return false;
       if (committeeMatcher) {
@@ -741,7 +792,7 @@ export default function DeputiesV2() {
       }
       return true;
     });
-  }, [deputies, status, faction, district, committeeMatcher, isEndedDeputy]);
+  }, [deputies, status, searchQuery, faction, district, committeeMatcher, isEndedDeputy]);
 
   const filteredByConvocation = React.useMemo(() => {
     const base = Array.isArray(filtered) ? filtered : [];
@@ -815,9 +866,10 @@ export default function DeputiesV2() {
     if (committeeId && committeeId !== "Все") sp.set("committee", committeeId);
     if (faction && faction !== "Все") sp.set("faction", faction);
     if (district && district !== "Все") sp.set("district", district);
+    if (searchQuery.trim()) sp.set("q", searchQuery);
     const q = sp.toString();
     return `/deputies${q ? `?${q}` : ""}`;
-  }, [convocation, status, committeeId, faction, district]);
+  }, [convocation, status, committeeId, faction, district, searchQuery]);
 
   React.useEffect(() => {
     const filters = getFiltersFromRoute(route);
@@ -826,6 +878,7 @@ export default function DeputiesV2() {
     setCommitteeId(filters.committeeId);
     setFaction(filters.faction);
     setDistrict(filters.district);
+    setSearchQuery(filters.searchQuery);
   }, [route]);
 
   const updateFilter = (key, value) => {
@@ -835,6 +888,7 @@ export default function DeputiesV2() {
       committeeId: setCommitteeId,
       faction: setFaction,
       district: setDistrict,
+      searchQuery: setSearchQuery,
     };
     setters[key](value);
     const values = { convocation, status, committeeId, faction, district, [key]: value };
@@ -844,6 +898,7 @@ export default function DeputiesV2() {
     if (values.committeeId && values.committeeId !== "Все") sp.set("committee", values.committeeId);
     if (values.faction && values.faction !== "Все") sp.set("faction", values.faction);
     if (values.district && values.district !== "Все") sp.set("district", values.district);
+    if (values.searchQuery.trim()) sp.set("q", values.searchQuery);
     const q = sp.toString();
     const path = `/deputies${q ? `?${q}` : ""}`;
     router.replace(path);
@@ -932,7 +987,7 @@ export default function DeputiesV2() {
             <h1>{pageTitle}</h1>
             <div style={{ marginTop: -6, marginBottom: 14, color: "var(--muted, #6b7280)" }}>
               {status === "ended"
-                ? "Раздел: Депутаты прекратившие полномочия"
+                ? "Раздел: Депутаты завершившие полномочия"
                 : status === "active"
                   ? "Раздел: Действующие депутаты"
                   : "Раздел: Все депутаты"}
@@ -1008,6 +1063,14 @@ export default function DeputiesV2() {
                   }))}
                   placeholder="Округ"
                 />
+                <input
+                  type="search"
+                  className="deputies-search"
+                  value={searchQuery}
+                  onChange={(event) => updateFilter("searchQuery", event.target.value)}
+                  placeholder="Поиск по ФИО депутата"
+                  aria-label="Поиск по ФИО депутата"
+                />
               </div>
 
               <DataState
@@ -1023,7 +1086,7 @@ export default function DeputiesV2() {
                 )}
                 {endedDeputies.length > 0 && (
                   <>
-                    <h3 className="deputies-group-title">{t("депутаты заранее завершивших полномочия")}</h3>
+                    <h3 className="deputies-group-title">{t("Депутаты завершившие полномочия")}</h3>
                     <div className="grid cols-3">
                       {endedDeputies.map(renderDeputyCard)}
                     </div>

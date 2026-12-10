@@ -180,7 +180,7 @@ export function toPersonsApiBody(input) {
       body.is_active = false;
     }
   }
-  const active = normalizeBool(isActive);
+  const active = ended === true || deceased === true ? false : normalizeBool(isActive);
   if (active !== undefined) {
     body.isActive = active;
     body.is_active = active;

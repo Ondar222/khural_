@@ -57,7 +57,7 @@ const HEADER_STATIC_SECTION_LINKS = {
     { label: "Действующие депутаты", href: "/deputies" },
     { label: "Депутаты всех созывов", href: "/deputies?status=all&convocation=%D0%92%D1%81%D0%B5" },
     ...DEPUTY_CONVOCATION_LINKS,
-    { label: "Депутаты прекратившие полномочия", href: "/deputies?status=ended&convocation=%D0%92%D1%81%D0%B5" },
+    { label: "Депутаты завершившие полномочия", href: "/deputies?status=ended&convocation=%D0%92%D1%81%D0%B5" },
   ],
   documents: [
     { label: "docsLaws", href: "/docs/laws" },
@@ -810,7 +810,7 @@ export default function Header() {
                     {t(link.label)}
                   </a>
                 ))}
-                <a href="/deputies?status=ended&convocation=%D0%92%D1%81%D0%B5">{t("Депутаты прекратившие полномочия") || "Депутаты прекратившие полномочия"}</a>
+                <a href="/deputies?status=ended&convocation=%D0%92%D1%81%D0%B5">{t("Депутаты завершившие полномочия") || "Депутаты завершившие полномочия"}</a>
                 {cmsDropdownLinks(getSectionAliases("deputies"), ["/deputies", "/deputies/ended", ...DEPUTY_CONVOCATION_LINKS.map((l) => l.href)]).map((link) => (
                   <a
                     key={`cms-deputies-${link.href}`}
@@ -1111,7 +1111,7 @@ export default function Header() {
                 {t(link.label)}
               </a>
             ))}
-            <a href="/deputies?status=ended&convocation=%D0%92%D1%81%D0%B5">{t("Депутаты прекратившие полномочия")}</a>
+            <a href="/deputies?status=ended&convocation=%D0%92%D1%81%D0%B5">{t("Депутаты завершившие полномочия")}</a>
             {cmsDropdownLinks(getSectionAliases("deputies"), [
               "/deputies",
               "/deputies/ended",
@@ -1457,7 +1457,7 @@ export default function Header() {
               onClick={() => setMobileOpen(false)}
             >
               <span className="mobile-menu-link-content">
-                {t("Депутаты прекратившие полномочия") || "Депутаты прекратившие полномочия"}
+                {t("Депутаты завершившие полномочия") || "Депутаты завершившие полномочия"}
                 <RightOutlined aria-hidden="true" />
               </span>
             </a>

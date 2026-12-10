@@ -2776,6 +2776,7 @@ export default function PageBySlug({ initialSlug = "", initialPage = null }) {
           : slug;
 
   const canEdit = adminData?.canWrite && (isStaticPage || !!page?.id);
+  const pageSideNavSlug = !isStaticPage ? String(page?.slug || slug || "") : "";
   // Редактор страниц открывается по числовому ID. Для статических разделов
   // раньше подставлялся slug, из-за чего ссылка «Редактировать в админке»
   // вела на /admin/pages/edit/info/... и страница не находилась.
@@ -2868,7 +2869,9 @@ export default function PageBySlug({ initialSlug = "", initialPage = null }) {
           </div>
           <SideNav
             title={
-              isFederationCouncil || isInfoHistory || isInfoPolnomochiya
+              pageSideNavSlug
+                ? title
+                : isFederationCouncil || isInfoHistory || isInfoPolnomochiya
                 ? undefined
                 : isInfoSection || isCodeOfHonor || isMothersCommandments
                   ? undefined
@@ -2880,6 +2883,7 @@ export default function PageBySlug({ initialSlug = "", initialPage = null }) {
                     : title
             }
             loadPages={true}
+            currentPageSlug={pageSideNavSlug || undefined}
             autoSection={true}
           />
         </div>

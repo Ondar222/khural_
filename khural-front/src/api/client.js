@@ -2004,6 +2004,18 @@ export const BroadcastsApi = {
 // Convocations (Созывы) endpoints
 // API находится по пути /persons/convocations согласно Swagger
 export const ConvocationsApi = {
+  async listForAdmin() {
+    const result = await apiFetch("/persons/convocations", {
+      method: "GET",
+      auth: false,
+    });
+    if (Array.isArray(result)) return result;
+    const rows = result?.convocations ?? result?.data ?? result?.items ?? result?.results;
+    if (!Array.isArray(rows)) {
+      throw new Error("API вернул список созывов в неизвестном формате");
+    }
+    return rows;
+  },
   async list({ activeOnly = false } = {}) {
     let all;
     try {

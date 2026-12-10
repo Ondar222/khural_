@@ -4,10 +4,14 @@ import { useHashRoute } from "../../Router.jsx";
 import { normalizeBool } from "../../utils/bool.js";
 import { ClipboardIcon } from "../../components/icons/LinearIcons.jsx";
 import { getConvocationNumber } from "../../utils/convocationIdentity.js";
+import {
+  formatConvocationLabelWithYears,
+  mapOldSiteConvocationIdToCanonical,
+} from "../../utils/convocationLabels.js";
 
 export default function AdminConvocationsList({ items, committees = [], onDelete, busy, canWrite }) {
   const { navigate } = useHashRoute();
-  const { modal } = App.useApp();
+  const { modal, message } = App.useApp();
   const [q, setQ] = React.useState("");
   const [windowWidth, setWindowWidth] = React.useState(
     typeof window !== 'undefined' ? window.innerWidth : 1200
@@ -48,6 +52,11 @@ export default function AdminConvocationsList({ items, committees = [], onDelete
   const isTablet = windowWidth > 768 && windowWidth <= 1024;
 
   const formatConvocationLabel = React.useCallback((row) => {
+    const convocationNumber =
+      getConvocationNumber(row) || mapOldSiteConvocationIdToCanonical(row?.id);
+    if (convocationNumber) {
+      return formatConvocationLabelWithYears(convocationNumber);
+    }
     const raw = String(row?.name || row?.number || "").trim();
     if (!raw) return "Созыв";
     const low = raw.toLowerCase();
@@ -98,6 +107,7 @@ export default function AdminConvocationsList({ items, committees = [], onDelete
           await onDelete?.(id);
         } catch (e) {
           console.error('Ошибка удаления:', e);
+          message.error(e?.message || "Не удалось удалить созыв");
         }
       },
     });

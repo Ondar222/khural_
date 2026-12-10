@@ -98,9 +98,9 @@ const defaultLinks = [
   { label: "О Верховном Хурале", href: "/about" },
   { label: "Структура парламента", href: "/about?tab=structure&focus=overview" },
   { label: "Руководство", href: "/government" },
-  { label: "Депутаты", href: "/deputies?convocation=VIII" },
+  { label: "Депутаты", href: "/deputies" },
   { label: "Депутаты всех созывов", href: "/deputies?convocation=%D0%92%D1%81%D0%B5" },
-  { label: "Депутаты (завершившие полномочия)", href: "/deputies/ended" },
+  { label: "Депутаты завершившие полномочия", href: "/deputies/ended" },
   // { label: "Отчеты всех Созывов", href: sectionHref("Отчеты всех Созывов") }, // Скрыто временно
   { label: "Отчеты комитетов", href: sectionHref("Отчеты комитетов") },
   {
@@ -180,7 +180,7 @@ const defaultLinksDeputies = [
   { label: "Депутаты", href: "/deputies" },
   { label: "Депутаты всех созывов", href: "/deputies?status=all&convocation=%D0%92%D1%81%D0%B5" },
   ...DEPUTY_CONVOCATION_LINKS,
-  { label: "Депутаты прекратившие полномочия", href: "/deputies/ended" },
+  { label: "Депутаты завершившие полномочия", href: "/deputies/ended" },
 ];
 
 // Стандартные ссылки раздела «О Верховном Хурале».
@@ -301,6 +301,33 @@ function pagesToLinks(pages, locale, translateMenuLabel) {
   });
 }
 
+function normalizePageSlug(value) {
+  return String(value ?? "")
+    .trim()
+    .replace(/^\/+|\/+$/g, "")
+    .split("/")
+    .map((segment) => {
+      try {
+        return decodeURIComponent(segment).toLowerCase();
+      } catch {
+        return segment.toLowerCase();
+      }
+    })
+    .join("/");
+}
+
+function findPageBySlug(pages, slug) {
+  const target = normalizePageSlug(slug);
+  if (!target) return null;
+
+  for (const page of Array.isArray(pages) ? pages : []) {
+    if (normalizePageSlug(page?.slug) === target) return page;
+    const childMatch = findPageBySlug(page?.children, target);
+    if (childMatch) return childMatch;
+  }
+  return null;
+}
+
 // Фильтрует страницы по разделу (section). Возвращает НОВЫЕ объекты и не мутирует входные данные.
 function filterPagesBySection(pages, section) {
   if (!section) return pages;
@@ -341,6 +368,7 @@ function SideNavContent({
   links: overrideLinks,
   className = "sidenav--card",
   loadPages = false,
+  currentPageSlug,
   section,
   autoSection = true,
   pathname: pathnameFromProps,
@@ -359,6 +387,14 @@ function SideNavContent({
   // Дерево страниц берём из общего кэша, чтобы при переходах между
   // страницами меню сразу рисовалось в полном составе и не «прыгало».
   const [pagesTree, setPagesTree] = React.useState(() => getCachedPagesTree());
+  const pagesTreeWithOverrides = React.useMemo(
+    () => applyPagesOverridesToTree(Array.isArray(pagesTree) ? pagesTree : []),
+    [pagesTree]
+  );
+  const currentCmsPage = React.useMemo(
+    () => findPageBySlug(pagesTreeWithOverrides, currentPageSlug),
+    [pagesTreeWithOverrides, currentPageSlug]
+  );
 
   // Сырой путь из URL и путь, нормализованный через алиасы slug
   // (/about/districts → /info/iokrug). Нормализованный путь используется для
@@ -532,24 +568,20 @@ function SideNavContent({
 
     // Специфичные заголовки для раздела "Депутаты"
     if (detectedSection === 'deputies') {
-      if (pathname === '/deputies/ended') return "Депутаты (завершившие полномочия)";
+      if (pathname === '/deputies/ended') return "Депутаты завершившие полномочия";
       const queryString = route?.split("?")[1] || "";
       const params = new URLSearchParams(queryString);
       const convocation = params.get("convocation");
       const status = params.get("status");
       
       if (pathname === '/deputies') {
-        if (status === 'ended') return "Депутаты прекратившие полномочия";
+        if (status === 'ended') return "Депутаты завершившие полномочия";
         if (status === 'active') return "Действующие депутаты";
         // Если явно выбраны "Все" созывы
         if (convocation === 'Все') return "Депутаты всех созывов";
         // Если выбран конкретный созыв (не Все и не пустой)
         if (convocation && convocation !== 'Все') {
           const convocationDecoded = decodeURIComponent(convocation);
-          if (convocationDecoded === 'VIII') return "Депутаты VIII созыва";
-          if (convocationDecoded === 'VII') return "Депутаты VII созыва";
-          if (convocationDecoded === 'VI') return "Депутаты VI созыва";
-          if (convocationDecoded === 'V') return "Депутаты V созыва";
           if (convocationDecoded === 'IV') return "Депутаты IV созыва";
           if (convocationDecoded === 'III') return "Депутаты III созыва";
           if (convocationDecoded === 'II') return "Депутаты II созыва";
@@ -565,7 +597,7 @@ function SideNavContent({
       const params = new URLSearchParams((route || "").split("?")[1] || "");
       if (pathname === '/government') return "Руководство";
       if (pathname.startsWith('/deputies')) {
-        if (pathname === '/deputies/ended') return "Депутаты (завершившие полномочия)";
+        if (pathname === '/deputies/ended') return "Депутаты завершившие полномочия";
         if (params.get('convocation') === 'Все') return "Депутаты всех созывов";
         return "Депутаты";
       }
@@ -648,9 +680,11 @@ function SideNavContent({
   // Подписи CMS-страниц, которые нужно перевести в тувинской версии.
   const menuLabelCandidates = React.useMemo(() => {
     if (!loadPages || !Array.isArray(pagesTree) || pagesTree.length === 0) return [];
-    const filtered = detectedSection
-      ? filterPagesBySection(pagesTree, detectedSection)
-      : pagesTree;
+    const filtered = currentPageSlug
+      ? currentCmsPage?.children || []
+      : detectedSection
+        ? filterPagesBySection(pagesTreeWithOverrides, detectedSection)
+        : pagesTreeWithOverrides;
     const labels = [];
     for (const page of filtered) {
       const info = pickMenuLabelInfo(page, locale, { prefer: "menu" });
@@ -661,7 +695,7 @@ function SideNavContent({
       }
     }
     return Array.from(new Set(labels));
-  }, [loadPages, pagesTree, detectedSection, locale]);
+  }, [loadPages, pagesTree, pagesTreeWithOverrides, currentPageSlug, currentCmsPage, detectedSection, locale]);
 
   const { translateMenuLabel } = useMenuTranslation(
     menuLabelCandidates,
@@ -672,9 +706,13 @@ function SideNavContent({
   // при переходах меню не меняется скачком после ответа сервера.
   const pagesLinks = React.useMemo(() => {
     if (!loadPages || !Array.isArray(pagesTree) || pagesTree.length === 0) return [];
+    if (currentPageSlug) {
+      const children = Array.isArray(currentCmsPage?.children) ? currentCmsPage.children : [];
+      return pagesToLinks(children, locale, translateMenuLabel);
+    }
     const filtered = detectedSection ? filterPagesBySection(pagesTree, detectedSection) : pagesTree;
     return pagesToLinks(applyPagesOverridesToTree(filtered), locale, translateMenuLabel);
-  }, [loadPages, pagesTree, detectedSection, locale, translateMenuLabel]);
+  }, [loadPages, pagesTree, currentPageSlug, currentCmsPage, detectedSection, locale, translateMenuLabel]);
 
   // Загружаем страницы из админки, если loadPages = true
   React.useEffect(() => {
@@ -738,6 +776,7 @@ function SideNavContent({
   const links = React.useMemo(() => {
     // Если переданы свои ссылки вручную, используем их
     if (Array.isArray(overrideLinks) && overrideLinks.length) return overrideLinks;
+    if (currentPageSlug) return pagesLinks;
 
     // Определяем стандартные ссылки для текущего раздела
     // Для большинства разделов используем специфичные ссылки (без дублирования с "Общими сведениями")
@@ -785,7 +824,7 @@ function SideNavContent({
     }
 
     return sectionDefaultLinks;
-  }, [overrideLinks, loadPages, pagesLinks, detectedSection, backendMenuItems]);
+  }, [overrideLinks, currentPageSlug, loadPages, pagesLinks, detectedSection, backendMenuItems]);
 
   // Ссылки для подстраниц раздела «Кадровое обеспечение»
   const personnelLinks = React.useMemo(() => {
@@ -803,6 +842,8 @@ function SideNavContent({
       onClick(e);
     }
   }, []);
+
+  if (currentPageSlug && finalLinks.length === 0) return null;
 
   return (
     <aside className={`sidenav ${className || ""}`.trim()} aria-label="Ссылки раздела">

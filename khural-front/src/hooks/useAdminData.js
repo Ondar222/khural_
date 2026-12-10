@@ -49,6 +49,7 @@ import {
   isStaticConvocationId,
   mergeConvocationsPreferApi,
 } from "../utils/convocationIdentity.js";
+import { mapOldSiteConvocationIdToCanonical } from "../utils/convocationLabels.js";
 import { normalizeBool } from "../utils/bool.js";
 import { normalizeFilesUrl } from "../utils/filesUrl.js";
 
@@ -1538,13 +1539,22 @@ export function useAdminData() {
   const deleteConvocation = React.useCallback(async (id) => {
     setBusy(true);
     try {
-      let apiId = id;
-      if (isStaticConvocationId(id)) {
-        const ordinal = getConvocationNumber(id);
-        const apiRows = await ConvocationsApi.list({ activeOnly: false });
-        const existing = apiRows.find((item) => getConvocationNumber(item) === ordinal);
-        if (!existing?.id) throw new Error(`Созыв ${ordinal} отсутствует в API`);
-        apiId = existing.id;
+      const requestedId = String(id ?? "").trim();
+      if (!requestedId) throw new Error("Не указан ID созыва");
+      const ordinal = getConvocationNumber(id);
+      const apiRows = await ConvocationsApi.listForAdmin();
+      const existing = apiRows.find((item) => {
+        const itemId = String(item?.id ?? "").trim();
+        if (!/^\d+$/.test(itemId)) return false;
+        if (itemId === requestedId) return true;
+        const itemOrdinal =
+          getConvocationNumber(item) ||
+          mapOldSiteConvocationIdToCanonical(item?.id);
+        return ordinal && itemOrdinal === ordinal;
+      });
+      const apiId = String(existing?.id ?? "").trim();
+      if (!/^\d+$/.test(apiId)) {
+        throw new Error(`Не удалось найти числовой ID созыва "${id}" в API`);
       }
       await ConvocationsApi.remove(apiId);
       message.success("Созыв удалён");
