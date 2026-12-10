@@ -263,6 +263,9 @@ export default function AdminPagesV2Edit({ id, canWrite, onDone }) {
         setPageSlug(slug);
         const parts = slug.split("/").filter(Boolean);
         const headerSection = getHeaderSectionForSlug(slug);
+        const isHeaderSectionRoot = Boolean(
+          headerSection?.aliases.includes(slug.replace(/^\/+|\/+$/g, "").toLowerCase())
+        );
         // Префикс может быть info/* или struct/*; остаток сохраняем целиком,
         // чтобы не терять вложенные страницы при сохранении.
         originalPrefixRef.current =
@@ -333,7 +336,7 @@ export default function AdminPagesV2Edit({ id, canWrite, onDone }) {
           status: pageStatusOf(page),
           menuTitle: ov?.menuTitle || effectiveMenuLabel || ruTitle,
           submenuTitle: ov?.submenuTitle || effectiveSubmenuLabel || effectiveMenuLabel || ruTitle,
-          parentSection: headerSection?.value || "",
+          parentSection: isHeaderSectionRoot ? "" : headerSection?.value || "",
           slugLeaf: leaf,
           blocks: formBlocks,
         });
@@ -362,7 +365,9 @@ export default function AdminPagesV2Edit({ id, canWrite, onDone }) {
           ? originalPrefixRef.current
           : parentSection?.slugPrefix || "";
       const fullSlug = prefix ? `${prefix}/${leaf}` : leaf;
-      const parentId = parentSection ? resolveHeaderParentId(sectionValue, allPages) : null;
+      const parentId = parentSection
+        ? resolveHeaderParentId(sectionValue, allPages, id)
+        : null;
 
       // Блоки с новыми изображениями сохраняются отдельно (batch-загрузка),
       // а блоки, которые заменили/удалили, нужно убрать со страницы.

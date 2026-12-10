@@ -54,6 +54,8 @@ export default function AdminPagesV2Create({ canWrite, onDone }) {
   const { reload } = useData();
   const { message } = App.useApp();
   const [form] = Form.useForm();
+  const menuTitleEditedRef = React.useRef(false);
+  const submenuTitleEditedRef = React.useRef(false);
   const [busy, setBusy] = React.useState(false);
   const [documents, setDocuments] = React.useState([]);
   const [allPages, setAllPages] = React.useState([]);
@@ -128,17 +130,28 @@ export default function AdminPagesV2Create({ canWrite, onDone }) {
     }
   }, [form, prefillParent, prefillSlug, prefillTitle]);
 
-  const onTitleChange = React.useCallback(() => {
-    const title = form.getFieldValue("title");
-    // Подписи меню не должны оставаться пустыми: по умолчанию берём название.
-    if (title) {
-      if (!form.getFieldValue("menuTitle")) form.setFieldValue("menuTitle", title);
-      if (!form.getFieldValue("submenuTitle")) form.setFieldValue("submenuTitle", title);
-    }
+  const onTitleChange = React.useCallback((event) => {
+    const title = String(event?.target?.value ?? "");
+    const menuTitle = menuTitleEditedRef.current
+      ? String(form.getFieldValue("menuTitle") || "")
+      : title;
+    if (!menuTitleEditedRef.current) form.setFieldValue("menuTitle", title);
+    if (!submenuTitleEditedRef.current) form.setFieldValue("submenuTitle", menuTitle);
     const currentLeaf = form.getFieldValue("slugLeaf");
     if (currentLeaf) return;
     form.setFieldValue("slugLeaf", slugify(title));
   }, [form]);
+
+  const onMenuTitleChange = React.useCallback((event) => {
+    menuTitleEditedRef.current = true;
+    if (!submenuTitleEditedRef.current) {
+      form.setFieldValue("submenuTitle", String(event?.target?.value ?? ""));
+    }
+  }, [form]);
+
+  const onSubmenuTitleChange = React.useCallback(() => {
+    submenuTitleEditedRef.current = true;
+  }, []);
 
   const handleTranslate = React.useCallback(
     async (fromLang, toLang) => {
@@ -341,10 +354,16 @@ export default function AdminPagesV2Create({ canWrite, onDone }) {
           </Form.Item>
 
           <Form.Item label="Название в меню" name="menuTitle">
-            <Input placeholder="Название в меню (если отличается от названия страницы)" />
+            <Input
+              onChange={onMenuTitleChange}
+              placeholder="Название в меню (если отличается от названия страницы)"
+            />
           </Form.Item>
           <Form.Item label="Название в подменю" name="submenuTitle">
-            <Input placeholder="Название в подменю (если отличается от названия в меню)" />
+            <Input
+              onChange={onSubmenuTitleChange}
+              placeholder="Название в подменю (если отличается от названия в меню)"
+            />
           </Form.Item>
           <Form.Item
             label="Родитель (раздел шапки)"

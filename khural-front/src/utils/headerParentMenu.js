@@ -162,10 +162,11 @@ function isAnySectionRoot(item) {
 }
 
 /** id страницы-раздела, если она есть в CMS; иначе root остаётся статическим разделом. */
-export function resolveHeaderParentId(sectionValue, pages) {
+export function resolveHeaderParentId(sectionValue, pages, excludeId = null) {
   const section = HEADER_PARENT_SECTIONS.find((s) => s.value === sectionValue);
   if (!section) return null;
   const match = (Array.isArray(pages) ? pages : []).find((page) => {
+    if (excludeId != null && String(page?.id) === String(excludeId)) return false;
     const slug = cleanSlug(page?.slug).toLowerCase();
     return slug && section.aliases.some((alias) => alias === slug);
   });
