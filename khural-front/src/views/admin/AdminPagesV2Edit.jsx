@@ -13,6 +13,8 @@ import { PAGE_STATUS_OPTIONS, pageStatusOf } from "../../utils/pageStatus.js";
 import TinyMCEEditor from "../../components/TinyMCEEditor.jsx";
 import ImageUploadField from "../../components/ImageUploadField.jsx";
 import VideoUploadField from "../../components/VideoUploadField.jsx";
+import DocumentUploadField from "../../components/DocumentUploadField.jsx";
+import GalleryUploadField from "../../components/GalleryUploadField.jsx";
 import { applyBlockUploads, collectBlockUploads } from "../../utils/cmsImages.js";
 import { useTranslation } from "../../hooks/useTranslation.js";
 import { FOR_MEDIA_HTML, FOR_MEDIA_SLUG, FOR_MEDIA_TITLE } from "../../content/forMedia.js";
@@ -70,13 +72,13 @@ async function getPageById(id) {
 }
 
 const BLOCK_TYPES = [
-  { value: "text", label: "Текст" },
-  { value: "image", label: "Изображение" },
-  { value: "gallery", label: "Галерея" },
-  { value: "file", label: "Документ" },
-  { value: "link", label: "Ссылка" },
-  { value: "quote", label: "Цитата" },
-  { value: "video", label: "Видео" },
+  { value: "text", label: "Текст", description: "Форматированный текст страницы." },
+  { value: "image", label: "Изображение", description: "Одна картинка с подписью." },
+  { value: "gallery", label: "Галерея", description: "Несколько изображений в одном блоке." },
+  { value: "file", label: "Документ", description: "Ссылка на загруженный или существующий документ." },
+  { value: "link", label: "Ссылка", description: "Кликабельная ссылка с собственным текстом." },
+  { value: "quote", label: "Цитата", description: "Выделенный текст с указанием автора." },
+  { value: "video", label: "Видео", description: "Видео по ссылке или загруженный файл." },
 ];
 
 /**
@@ -86,6 +88,14 @@ const BLOCK_TYPES = [
 function normalizeBlocksForForm(blocks) {
   return (Array.isArray(blocks) ? blocks : []).map((block) => {
     const type = String(block?.type || "").toLowerCase();
+    if (type === "file") {
+      const fileId = block?.fileId ?? block?.file?.id ?? "";
+      return {
+        ...block,
+        file: fileId ? { fileId: String(fileId) } : undefined,
+        caption: block?.caption ?? block?.title ?? block?.file?.title ?? "",
+      };
+    }
     if (type !== "image" && type !== "video") return block;
     const fileId = block?.fileId ?? block?.file?.id ?? "";
     const media = fileId ? { fileId: String(fileId) } : undefined;
@@ -204,6 +214,8 @@ export default function AdminPagesV2Edit({ id, canWrite, onDone }) {
   const [loading, setLoading] = React.useState(true);
   const originalPrefixRef = React.useRef("");
   const currentPageRef = React.useRef(null);
+  const documentsLoadedRef = React.useRef(false);
+  const documentsRequestRef = React.useRef(null);
   const [documents, setDocuments] = React.useState([]);
   const [allPages, setAllPages] = React.useState([]);
   const [loadingDocs, setLoadingDocs] = React.useState(false);
@@ -232,23 +244,37 @@ export default function AdminPagesV2Edit({ id, canWrite, onDone }) {
     };
   }, []);
 
-  React.useEffect(() => {
-    let alive = true;
-    (async () => {
-      setLoadingDocs(true);
-      try {
-        const docs = await DocumentsApi.listAll().catch(() => []);
-        if (alive) setDocuments(Array.isArray(docs) ? docs : []);
-      } catch (e) {
-        console.error("Failed to load documents:", e);
-      } finally {
-        if (alive) setLoadingDocs(false);
-      }
-    })();
-    return () => {
-      alive = false;
-    };
+  const loadDocuments = React.useCallback(() => {
+    if (documentsLoadedRef.current) return Promise.resolve();
+    if (documentsRequestRef.current) return documentsRequestRef.current;
+
+    setLoadingDocs(true);
+    const request = DocumentsApi.listAll()
+      .then((docs) => {
+        if (!Array.isArray(docs)) {
+          throw new Error("Сервер вернул некорректный список документов");
+        }
+        setDocuments(docs);
+        documentsLoadedRef.current = true;
+      })
+      .finally(() => {
+        setLoadingDocs(false);
+        documentsRequestRef.current = null;
+      });
+    documentsRequestRef.current = request;
+    return request;
   }, []);
+
+  const onDocumentsDropdownOpen = React.useCallback(
+    (open) => {
+      if (!open) return;
+      loadDocuments().catch((error) => {
+        console.error("Failed to load documents:", error);
+        message.error(error?.message || "Не удалось загрузить список документов");
+      });
+    },
+    [loadDocuments, message]
+  );
 
   React.useEffect(() => {
     let alive = true;
@@ -369,7 +395,7 @@ export default function AdminPagesV2Edit({ id, canWrite, onDone }) {
         ? resolveHeaderParentId(sectionValue, allPages, id)
         : null;
 
-      // Блоки с новыми изображениями сохраняются отдельно (batch-загрузка),
+      // Блоки с новыми файлами сохраняются отдельно (batch-загрузка),
       // а блоки, которые заменили/удалили, нужно убрать со страницы.
       const { contentBlocks, uploadBlocks, files, replacedBlockIds } =
         collectBlockUploads(values.blocks);
@@ -839,15 +865,20 @@ export default function AdminPagesV2Edit({ id, canWrite, onDone }) {
             </div>
           </div>
 
-          <Form.Item label="Блоки контента (русский)" style={{ marginTop: 16 }}>
+          <Form.Item
+            label="Блоки контента (русский)"
+            className="admin-page-blocks-field"
+            style={{ marginTop: 16 }}
+            extra="Каждый блок станет отдельной частью страницы. Порядок блоков можно менять стрелками."
+          >
             <Form.List name="blocks">
               {(fields, { remove }) => (
-                <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                <div className="admin-page-block-list">
                   {fields.map((field, index) => {
-                    const blockType = form.getFieldValue(["blocks", field.name, "type"]) || "text";
                     return (
                       <Card
                         key={field.key}
+                        className="admin-page-block-card"
                         size="small"
                         title={
                           <Space>
@@ -856,6 +887,8 @@ export default function AdminPagesV2Edit({ id, canWrite, onDone }) {
                               type="text"
                               size="small"
                               icon={<ArrowUpOutlined />}
+                              title="Переместить блок вверх"
+                              aria-label="Переместить блок вверх"
                               onClick={() => moveBlock(index, "up")}
                               disabled={index === 0}
                             />
@@ -863,6 +896,8 @@ export default function AdminPagesV2Edit({ id, canWrite, onDone }) {
                               type="text"
                               size="small"
                               icon={<ArrowDownOutlined />}
+                              title="Переместить блок вниз"
+                              aria-label="Переместить блок вниз"
                               onClick={() => moveBlock(index, "down")}
                               disabled={index === fields.length - 1}
                             />
@@ -871,162 +906,184 @@ export default function AdminPagesV2Edit({ id, canWrite, onDone }) {
                               danger
                               size="small"
                               icon={<DeleteOutlined />}
+                              title="Удалить блок"
+                              aria-label="Удалить блок"
                               onClick={() => remove(field.name)}
                             />
                           </Space>
                         }
                       >
-                        <Form.Item name={[field.name, "type"]} label="Тип блока" rules={[{ required: true }]}>
-                          <Select options={BLOCK_TYPES} />
+                        <Form.Item
+                          name={[field.name, "type"]}
+                          label="Тип блока"
+                          className="admin-page-block-type-field"
+                          extra="Выберите тип — нужные поля появятся ниже."
+                          rules={[{ required: true }]}
+                        >
+                          <Select
+                            placeholder="Выберите тип блока"
+                            optionRender={(option) => (
+                              <div className="admin-page-block-type-option">
+                                <span className="admin-page-block-type-option__label">
+                                  {option.data.label}
+                                </span>
+                                <span className="admin-page-block-type-option__description">
+                                  {option.data.description}
+                                </span>
+                              </div>
+                            )}
+                            options={BLOCK_TYPES}
+                          />
                         </Form.Item>
 
-                        {blockType === "text" && (
-                          <>
-                            <Form.Item name={[field.name, "content"]} label="Текст">
-                              <Input.TextArea
-                                autoSize={{ minRows: 4, maxRows: 12 }}
-                                placeholder="<p>Текст блока...</p>"
-                              />
-                            </Form.Item>
-                          </>
-                        )}
+                        <Form.Item
+                          noStyle
+                          shouldUpdate={(previous, current) =>
+                            previous?.blocks?.[field.name]?.type !==
+                            current?.blocks?.[field.name]?.type
+                          }
+                        >
+                          {() => {
+                            const blockType =
+                              form.getFieldValue(["blocks", field.name, "type"]) || "text";
+                            return (
+                              <>
+                                {blockType === "text" && (
+                                  <Form.Item name={[field.name, "content"]} label="Текст">
+                                    <Input.TextArea
+                                      autoSize={{ minRows: 4, maxRows: 12 }}
+                                      placeholder="<p>Текст блока...</p>"
+                                    />
+                                  </Form.Item>
+                                )}
 
-                        {blockType === "image" && (
-                          <>
-                            <Form.Item
-                              name={[field.name, "image"]}
-                              label="Изображение"
-                              rules={[{ required: true, message: "Загрузите изображение" }]}
-                            >
-                              <ImageUploadField disabled={!canWrite || loading || busy} />
-                            </Form.Item>
-                            <Form.Item
-                              name={[field.name, "alt"]}
-                              label="Альтернативный текст"
-                              extra="Показывается под изображением, если подпись не заполнена"
-                            >
-                              <Input placeholder="Описание изображения" />
-                            </Form.Item>
-                            <Form.Item name={[field.name, "caption"]} label="Подпись">
-                              <Input placeholder="Подпись к изображению" />
-                            </Form.Item>
-                          </>
-                        )}
+                                {blockType === "image" && (
+                                  <>
+                                    <Form.Item
+                                      name={[field.name, "image"]}
+                                      label="Изображение"
+                                      rules={[{ required: true, message: "Загрузите изображение" }]}
+                                    >
+                                      <ImageUploadField disabled={!canWrite || loading || busy} />
+                                    </Form.Item>
+                                    <Form.Item
+                                      name={[field.name, "alt"]}
+                                      label="Альтернативный текст"
+                                      extra="Показывается под изображением, если подпись не заполнена"
+                                    >
+                                      <Input placeholder="Описание изображения" />
+                                    </Form.Item>
+                                    <Form.Item name={[field.name, "caption"]} label="Подпись">
+                                      <Input placeholder="Подпись к изображению" />
+                                    </Form.Item>
+                                  </>
+                                )}
 
-                        {blockType === "gallery" && (
-                          <>
-                            <Form.Item name={[field.name, "fileIds"]} label="Изображения" rules={[{ required: true }]}>
-                              <Select
-                                mode="multiple"
-                                placeholder="Выберите изображения для галереи"
-                                loading={loadingDocs}
-                                showSearch
-                                allowClear
-                                filterOption={(input, option) =>
-                                  String(option?.label || "")
-                                    .toLowerCase()
-                                    .includes(String(input || "").toLowerCase())
-                                }
-                                options={documents
-                                  .filter((doc) => (doc.type || "").includes("image"))
-                                  .map((doc) => ({
-                                    value: doc.id,
-                                    label: `${doc.title || doc.name || "Изображение"}`,
-                                  }))}
-                              />
-                            </Form.Item>
-                            <Form.Item name={[field.name, "caption"]} label="Подпись к галерее">
-                              <Input placeholder="Подпись к галерее" />
-                            </Form.Item>
-                          </>
-                        )}
+                                {blockType === "gallery" && (
+                                  <>
+                                    <Form.Item
+                                      name={[field.name, "fileIds"]}
+                                      label="Изображения"
+                                      rules={[{ required: true, message: "Добавьте изображения в галерею" }]}
+                                    >
+                                      <GalleryUploadField
+                                        documents={documents}
+                                        loading={loadingDocs}
+                                        disabled={!canWrite || loading || busy}
+                                        onOpenChange={onDocumentsDropdownOpen}
+                                      />
+                                    </Form.Item>
+                                    <Form.Item name={[field.name, "caption"]} label="Подпись к галерее">
+                                      <Input placeholder="Подпись к галерее" />
+                                    </Form.Item>
+                                  </>
+                                )}
 
-                        {blockType === "file" && (
-                          <>
-                            <Form.Item name={[field.name, "fileId"]} label="Документ" rules={[{ required: true }]}>
-                              <Select
-                                placeholder="Выберите документ"
-                                loading={loadingDocs}
-                                showSearch
-                                allowClear
-                                filterOption={(input, option) =>
-                                  String(option?.label || "")
-                                    .toLowerCase()
-                                    .includes(String(input || "").toLowerCase())
-                                }
-                                options={documents.map((doc) => ({
-                                  value: doc.id,
-                                  label: `${doc.title || doc.name || "Документ"} (${doc.type || "—"})`,
-                                }))}
-                              />
-                            </Form.Item>
-                            <Form.Item name={[field.name, "caption"]} label="Подпись к документу">
-                              <Input placeholder="Подпись к документу" />
-                            </Form.Item>
-                          </>
-                        )}
+                                {blockType === "file" && (
+                                  <>
+                                    <Form.Item
+                                      name={[field.name, "file"]}
+                                      label="Документ"
+                                      rules={[{ required: true, message: "Выберите или загрузите документ" }]}
+                                    >
+                                      <DocumentUploadField
+                                        documents={documents}
+                                        loading={loadingDocs}
+                                        disabled={!canWrite || loading || busy}
+                                        onOpenChange={onDocumentsDropdownOpen}
+                                      />
+                                    </Form.Item>
+                                    <Form.Item name={[field.name, "caption"]} label="Название документа">
+                                      <Input placeholder="Название, которое будет видно на странице" />
+                                    </Form.Item>
+                                  </>
+                                )}
 
-                        {blockType === "link" && (
-                          <>
-                            <Form.Item name={[field.name, "content"]} label="Адрес ссылки" rules={[{ required: true }]}>
-                              <Input placeholder="Введите адрес сайта" />
-                            </Form.Item>
-                            <Form.Item name={[field.name, "caption"]} label="Текст ссылки">
-                              <Input placeholder="Текст ссылки" />
-                            </Form.Item>
-                          </>
-                        )}
+                                {blockType === "link" && (
+                                  <>
+                                    <Form.Item name={[field.name, "content"]} label="Адрес ссылки" rules={[{ required: true }]}>
+                                      <Input placeholder="Введите адрес сайта" />
+                                    </Form.Item>
+                                    <Form.Item name={[field.name, "caption"]} label="Текст ссылки">
+                                      <Input placeholder="Текст ссылки" />
+                                    </Form.Item>
+                                  </>
+                                )}
 
-                        {blockType === "quote" && (
-                          <>
-                            <Form.Item name={[field.name, "content"]} label="Текст цитаты" rules={[{ required: true }]}>
-                              <Input.TextArea
-                                autoSize={{ minRows: 3, maxRows: 8 }}
-                                placeholder="Текст цитаты..."
-                              />
-                            </Form.Item>
-                            <Form.Item name={[field.name, "caption"]} label="Автор цитаты">
-                              <Input placeholder="Имя автора" />
-                            </Form.Item>
-                          </>
-                        )}
+                                {blockType === "quote" && (
+                                  <>
+                                    <Form.Item name={[field.name, "content"]} label="Текст цитаты" rules={[{ required: true }]}>
+                                      <Input.TextArea
+                                        autoSize={{ minRows: 3, maxRows: 8 }}
+                                        placeholder="Текст цитаты..."
+                                      />
+                                    </Form.Item>
+                                    <Form.Item name={[field.name, "caption"]} label="Автор цитаты">
+                                      <Input placeholder="Имя автора" />
+                                    </Form.Item>
+                                  </>
+                                )}
 
-                        {blockType === "video" && (
-                          <>
-                            <Form.Item
-                              name={[field.name, "content"]}
-                              label="Адрес видео"
-                              extra="Вставьте ссылку на YouTube или Rutube либо загрузите файл ниже"
-                              rules={[
-                                {
-                                  validator: (_rule, value) => {
-                                    const media = form.getFieldValue([
-                                      "blocks",
-                                      field.name,
-                                      "video",
-                                    ]);
-                                    const hasFile =
-                                      Boolean(media?.file) ||
-                                      Boolean(String(media?.fileId || "").trim());
-                                    return hasFile || String(value || "").trim()
-                                      ? Promise.resolve()
-                                      : Promise.reject(
-                                          new Error("Укажите ссылку или загрузите видеофайл")
-                                        );
-                                  },
-                                },
-                              ]}
-                            >
-                              <Input placeholder="https://www.youtube.com/watch?v=..." />
-                            </Form.Item>
-                            <Form.Item name={[field.name, "video"]} label="Видеофайл">
-                              <VideoUploadField disabled={!canWrite || loading || busy} />
-                            </Form.Item>
-                            <Form.Item name={[field.name, "caption"]} label="Подпись к видео">
-                              <Input placeholder="Подпись к видео" />
-                            </Form.Item>
-                          </>
-                        )}
+                                {blockType === "video" && (
+                                  <>
+                                    <Form.Item
+                                      name={[field.name, "content"]}
+                                      label="Адрес видео"
+                                      extra="Вставьте ссылку на YouTube или Rutube либо загрузите файл ниже"
+                                      rules={[
+                                        {
+                                          validator: (_rule, value) => {
+                                            const media = form.getFieldValue([
+                                              "blocks",
+                                              field.name,
+                                              "video",
+                                            ]);
+                                            const hasFile =
+                                              Boolean(media?.file) ||
+                                              Boolean(String(media?.fileId || "").trim());
+                                            return hasFile || String(value || "").trim()
+                                              ? Promise.resolve()
+                                              : Promise.reject(
+                                                  new Error("Укажите ссылку или загрузите видеофайл")
+                                                );
+                                          },
+                                        },
+                                      ]}
+                                    >
+                                      <Input placeholder="https://www.youtube.com/watch?v=..." />
+                                    </Form.Item>
+                                    <Form.Item name={[field.name, "video"]} label="Видеофайл">
+                                      <VideoUploadField disabled={!canWrite || loading || busy} />
+                                    </Form.Item>
+                                    <Form.Item name={[field.name, "caption"]} label="Подпись к видео">
+                                      <Input placeholder="Подпись к видео" />
+                                    </Form.Item>
+                                  </>
+                                )}
+                              </>
+                            );
+                          }}
+                        </Form.Item>
 
                         <Form.Item name={[field.name, "order"]} hidden>
                           <Input type="number" />
@@ -1034,7 +1091,13 @@ export default function AdminPagesV2Edit({ id, canWrite, onDone }) {
                       </Card>
                     );
                   })}
-                  <Button type="dashed" onClick={addBlock} icon={<PlusOutlined />} block>
+                  <Button
+                    type="dashed"
+                    className="admin-page-block-add"
+                    onClick={addBlock}
+                    icon={<PlusOutlined />}
+                    block
+                  >
                     Добавить блок
                   </Button>
                 </div>

@@ -41,18 +41,29 @@ export function collectBlockUploads(blocks) {
 
   (Array.isArray(blocks) ? blocks : []).forEach((block, index) => {
     const type = block?.type || "text";
-    // Изображение и видео могут содержать выбранный, но ещё не загруженный файл.
-    const isMedia = type === "image" || type === "video";
-    const mediaField =
-      type === "image" ? block?.image : type === "video" ? block?.video : null;
+    // Медиа и документы могут содержать выбранный, но ещё не загруженный файл.
+    const uploadField =
+      type === "image"
+        ? block?.image
+        : type === "video"
+          ? block?.video
+          : type === "file"
+            ? block?.file
+            : null;
     const pendingFile =
-      mediaField?.file && typeof File !== "undefined" && mediaField.file instanceof File
-        ? mediaField.file
+      uploadField?.file &&
+      typeof File !== "undefined" &&
+      uploadField.file instanceof File
+        ? uploadField.file
         : null;
-    // Для медиа источник fileId — только поле формы. Если пользователь удалил
-    // файл, поле становится пустым и старый fileId не возвращается.
+    // Для медиа источник fileId — только поле формы, чтобы после удаления не
+    // восстановился старый ID. Документам оставляем совместимость со старой формой.
     const fileId = String(
-      isMedia ? mediaField?.fileId || "" : block?.fileId || ""
+      type === "image" || type === "video"
+        ? uploadField?.fileId || ""
+        : type === "file"
+          ? uploadField?.fileId || block?.fileId || ""
+          : block?.fileId || ""
     ).trim();
 
     const payload = {

@@ -564,19 +564,23 @@ export function useAdminData() {
   const loadAll = React.useCallback(async () => {
     setAdminDataLoaded(false);
     const fb = fallbackRef.current || {};
+    const pathname = typeof window !== "undefined" ? window.location.pathname : "";
+    const includeDocuments = pathname === "/admin" || pathname === "/admin/documents";
     const [apiNews, apiPersons, apiDocsResponse, apiSlider, apiConvocations, apiCommittees, apiPages, personsDocJson, convocationMappingRaw] = await Promise.all([
       NewsApi.list().catch(() => null),
       PersonsApi.list().catch(() => null),
-      DocumentsApi.listAll().catch(() => null),
+      includeDocuments ? DocumentsApi.listAll().catch(() => null) : Promise.resolve(null),
       SliderApi.list({ all: true }).catch(() => null),
       ConvocationsApi.list().catch(() => null),
       CommitteesApi.list({ all: true }).catch(() => null),
       AboutApi.listAdminPages().catch(() => null),
-      Promise.all([
-        fetch("/persons_doc/zakony.json").then((r) => (r.ok ? r.json() : [])).catch(() => []),
-        fetch("/persons_doc/zakony2.json").then((r) => (r.ok ? r.json() : [])).catch(() => []),
-        fetch("/persons_doc/postamovleniya_VH.json").then((r) => (r.ok ? r.json() : [])).catch(() => []),
-      ]),
+      includeDocuments
+        ? Promise.all([
+            fetch("/persons_doc/zakony.json").then((r) => (r.ok ? r.json() : [])).catch(() => []),
+            fetch("/persons_doc/zakony2.json").then((r) => (r.ok ? r.json() : [])).catch(() => []),
+            fetch("/persons_doc/postamovleniya_VH.json").then((r) => (r.ok ? r.json() : [])).catch(() => []),
+          ])
+        : Promise.resolve([[], [], []]),
       fetch("/data/deputy_convocation_mapping.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
     ]);
     const [zakonyData, zakony2Data, postamovleniyaData] = Array.isArray(personsDocJson) ? personsDocJson : [[], [], []];
@@ -666,8 +670,9 @@ export function useAdminData() {
       ...(Array.isArray(zakony2Data) ? zakony2Data : []).map(parseZakony).filter(Boolean),
       ...(Array.isArray(postamovleniyaData) ? postamovleniyaData : []).map(parsePostamovleniya).filter(Boolean),
     ];
-    const docsList = Array.isArray(apiDocs) && apiDocs.length
-      ? (() => {
+    const docsList = includeDocuments
+      ? Array.isArray(apiDocs) && apiDocs.length
+        ? (() => {
           const normalizeTitle = (value) =>
             String(value || "").replace(/\s+/g, " ").trim().toLocaleLowerCase("ru-RU");
           const legacyById = new Map(
@@ -698,9 +703,10 @@ export function useAdminData() {
           });
           return [...apiDocuments, ...unimportedLegacyDocs];
         })()
-      : fromJson.length > 0
-        ? fromJson
-        : toDocumentsFallback(fb.documents);
+        : fromJson.length > 0
+          ? fromJson
+          : toDocumentsFallback(fb.documents)
+      : [];
     setDocuments((Array.isArray(docsList) ? docsList : []).filter((d) => !deletedDocs.has(String(d?.id ?? ""))));
     if (Array.isArray(apiSlider) && apiSlider.length) {
       setSlider(apiSlider.map(toSliderRow));

@@ -235,6 +235,12 @@ p {
 a {
   color: inherit;
 }
+.page-block--file a {
+  color: var(--link, #2563eb);
+}
+.page-block--file a:hover {
+  text-decoration: underline;
+}
 .link,
 .btn,
 .pill,
@@ -10791,6 +10797,55 @@ body.admin-mode[data-admin-theme="light"] .admin-page-editor__hero {
 .admin-page-editor__card {
   width: 100%;
   max-width: none;
+}
+.admin-page-blocks-field .ant-form-item-extra {
+  margin-top: 4px;
+  line-height: 1.45;
+}
+.admin-page-block-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.admin-page-block-card {
+  overflow: hidden;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  border-radius: 12px;
+}
+.admin-page-block-card .ant-card-head {
+  min-height: 48px;
+  background: rgba(15, 23, 42, 0.035);
+}
+.admin-page-block-card .ant-card-head-title {
+  white-space: normal;
+}
+body.admin-mode[data-admin-theme="dark"] .admin-page-block-card {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+body.admin-mode[data-admin-theme="dark"] .admin-page-block-card .ant-card-head {
+  background: rgba(255, 255, 255, 0.055);
+}
+.admin-page-block-type-option {
+  display: grid;
+  gap: 2px;
+  padding: 3px 0;
+  white-space: normal;
+}
+.admin-page-block-type-option__label {
+  font-weight: 600;
+}
+.admin-page-block-type-option__description {
+  font-size: 12px;
+  line-height: 1.35;
+  opacity: 0.72;
+}
+.admin-page-block-type-field .ant-form-item-extra {
+  font-size: 12px;
+}
+.admin-page-block-add {
+  min-height: 44px;
+  border-radius: 10px;
+  font-weight: 600;
 }
 
 /* Slider editor (admin) */

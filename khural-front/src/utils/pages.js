@@ -202,7 +202,8 @@ export function blocksToHtml(blocks) {
       const link = normalizeFilesUrl(
         String(b?.file?.link ?? b?.link ?? "").trim() || (fileId ? `/files/v2/${fileId}` : "")
       );
-      const label = caption || content || "Документ";
+      const label =
+        caption || b?.title || b?.file?.title || content || "Документ";
       return link
         ? `<div class="page-block page-block--file"><a href="${escapeHtml(link)}">${escapeHtml(label)}</a></div>`
         : "";
@@ -221,19 +222,18 @@ export function blocksToHtml(blocks) {
 /** Минимальная длина контента, чтобы считать его «непустым» (иначе показываем другую локаль). */
 const MIN_CONTENT_LENGTH = 80;
 
-/**
- * Если у страницы заполнен HTML-контент и есть блоки изображений/файлов,
- * добавляем такие блоки после контента. Текстовые блоки не дублируем —
- * они обычно и составляют content.
- */
-function appendNonTextBlocks(html, blocks) {
-  const extra = blocksToHtml(
-    (Array.isArray(blocks) ? blocks : []).filter(
-      (block) => String(block?.type || "text").toLowerCase() !== "text"
-    )
-  );
-  if (!extra) return html;
-  return html ? `${html}\n${extra}` : extra;
+/** Добавляет заполненные блоки к основному содержимому, не дублируя совпадающий текст. */
+function appendPageBlocks(html, blocks) {
+  const content = String(html || "").trim();
+  const contentText = normalizeComparableHtml(content);
+  const visibleBlocks = (Array.isArray(blocks) ? blocks : []).filter((block) => {
+    if (isNonTextBlock(block)) return true;
+    const blockText = normalizeComparableHtml(block?.content);
+    return blockText && !contentText.includes(blockText);
+  });
+  const extra = blocksToHtml(visibleBlocks);
+  if (!extra) return content;
+  return content ? `${content}\n${extra}` : extra;
 }
 
 function isNonTextBlock(block) {
@@ -241,19 +241,20 @@ function isNonTextBlock(block) {
 }
 
 /**
- * Блоки для отображения локали. В админке блоки изображений/файлов хранятся
- * в русской записи, даже когда у страницы есть перевод текста. Поэтому если
- * у выбранной локали нет своих нетекстовых блоков, берём их из русской.
+ * Если у перевода нет своих медиа-блоков, используем русские медиа, сохраняя
+ * при этом заполненные текстовые блоки выбранной локали.
  */
-function pickNonTextBlocks(localizedEntry, content) {
-  const own = Array.isArray(localizedEntry?.blocks)
-    ? localizedEntry.blocks.filter(isNonTextBlock)
-    : [];
-  if (own.length > 0) return own;
+function pickPageBlocks(localizedEntry, content) {
+  const own = Array.isArray(localizedEntry?.blocks) ? localizedEntry.blocks : [];
+  const ownNonText = own.filter(isNonTextBlock);
+  if (ownNonText.length > 0) return own;
   const ruEntry = (Array.isArray(content) ? content : []).find(
     (item) => String(item?.locale || "").toLowerCase() === "ru"
   );
-  return Array.isArray(ruEntry?.blocks) ? ruEntry.blocks.filter(isNonTextBlock) : [];
+  const ruNonText = Array.isArray(ruEntry?.blocks)
+    ? ruEntry.blocks.filter(isNonTextBlock)
+    : [];
+  return [...own, ...ruNonText];
 }
 
 export function extractPageHtml(page, locale) {
@@ -261,33 +262,28 @@ export function extractPageHtml(page, locale) {
   const entries = getLocalizedEntries(page);
   if (entries.length > 0) {
     const lc = pickLocalizedContent(page, locale);
-    let html = String(lc?.content || "").trim();
-    let fromBlocks = blocksToHtml(lc?.blocks);
-    if (html.length >= MIN_CONTENT_LENGTH) {
-      return appendNonTextBlocks(html, pickNonTextBlocks(lc, entries));
-    }
-    if (fromBlocks && fromBlocks.length >= MIN_CONTENT_LENGTH) return fromBlocks;
-    // Выбранная локаль пустая или почти пустая — показываем любую с контентом (приоритет ru)
-    const withContent = entries.filter(
-      (x) =>
-        String(x?.content ?? "").trim().length >= MIN_CONTENT_LENGTH ||
-        (Array.isArray(x?.blocks) && x.blocks.length > 0)
+    const preferredHtml = appendPageBlocks(
+      lc?.content,
+      pickPageBlocks(lc, entries)
     );
-    const fallback = withContent.find((x) => String(x?.locale || "").toLowerCase() === "ru") || withContent[0];
-    if (fallback) {
-      const h = String(fallback?.content || "").trim();
-      if (h.length >= MIN_CONTENT_LENGTH) return appendNonTextBlocks(h, fallback?.blocks);
-      const fbBlocks = blocksToHtml(fallback?.blocks);
-      if (fbBlocks) return fbBlocks;
-    }
-    if (html) return appendNonTextBlocks(html, pickNonTextBlocks(lc, entries));
-    if (fromBlocks) return fromBlocks;
-    const anyContent = entries.find((x) => String(x?.content ?? "").trim() || (Array.isArray(x?.blocks) && x.blocks.length > 0));
-    if (anyContent) {
-      const h = String(anyContent?.content || "").trim();
-      if (h) return appendNonTextBlocks(h, pickNonTextBlocks(anyContent, entries));
-      return blocksToHtml(anyContent?.blocks);
-    }
+    if (preferredHtml.length >= MIN_CONTENT_LENGTH) return preferredHtml;
+
+    const candidates = entries
+      .map((entry) => ({
+        entry,
+        html: appendPageBlocks(entry?.content, pickPageBlocks(entry, entries)),
+      }))
+      .filter((candidate) => candidate.html.length >= MIN_CONTENT_LENGTH);
+    const fallback =
+      candidates.find(
+        ({ entry }) => String(entry?.locale || "").toLowerCase() === "ru"
+      ) || candidates[0];
+    if (fallback) return fallback.html;
+    if (preferredHtml) return preferredHtml;
+
+    return entries
+      .map((entry) => appendPageBlocks(entry?.content, pickPageBlocks(entry, entries)))
+      .find(Boolean) || "";
   }
   if (typeof page?.content === "string") return page.content.trim();
   return String(page?.body || "").trim();
@@ -301,14 +297,7 @@ export function extractPageHtmlForLocale(page, locale) {
     (item) => String(item?.locale || "").toLowerCase() === wantedLocale
   );
   if (entry) {
-    const html = String(entry?.content || "").trim();
-    const fromBlocks = blocksToHtml(entry?.blocks);
-    if (html.length >= MIN_CONTENT_LENGTH) {
-      return appendNonTextBlocks(html, pickNonTextBlocks(entry, entries));
-    }
-    if (fromBlocks.length >= MIN_CONTENT_LENGTH) return fromBlocks;
-    if (html) return appendNonTextBlocks(html, pickNonTextBlocks(entry, entries));
-    return fromBlocks;
+    return appendPageBlocks(entry?.content, pickPageBlocks(entry, entries));
   }
 
   const pageLocale = String(page?.locale || page?.language || "").toLowerCase();
@@ -319,9 +308,7 @@ export function extractPageHtmlForLocale(page, locale) {
 
 /** HTML-содержимое записи локали (контент или блоки). */
 function getPageEntryHtml(entry) {
-  const html = String(entry?.content || "").trim();
-  if (html.length >= MIN_CONTENT_LENGTH) return html;
-  return blocksToHtml(entry?.blocks);
+  return appendPageBlocks(entry?.content, entry?.blocks);
 }
 
 /** Текст без тегов и лишних пробелов — для сравнения локалей между собой. */
