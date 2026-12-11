@@ -9,6 +9,28 @@ const FACTIONS = [
   ["faction:novye-lyudi", "Новые люди"],
 ];
 
+function factionName(value) {
+  if (typeof value === "string") return value.trim();
+  return String(value?.name ?? value?.title ?? value?.label ?? "").trim();
+}
+
+function normalizedFactionName(value) {
+  return factionName(value).replace(/\s+/g, " ").toLowerCase();
+}
+
+export function getFactionStructureItemId(name) {
+  const normalizedName = normalizedFactionName(name);
+  if (!normalizedName) return "";
+  const knownFaction = FACTIONS.find(
+    ([, knownName]) => normalizedFactionName(knownName) === normalizedName
+  );
+  return knownFaction?.[0] || `faction:custom:${encodeURIComponent(normalizedName)}`;
+}
+
+export function isDefaultFactionStructureItem(id) {
+  return FACTIONS.some(([knownId]) => knownId === String(id));
+}
+
 const RELATED_COMMITTEES = [
   {
     id: "related-committee:mezhregionalnye-svyazi",
@@ -98,12 +120,27 @@ export function buildSectionStructureItems({
   committees = [],
   commissions = [],
   government = [],
+  factions = [],
 } = {}) {
   const chairperson = (Array.isArray(government) ? government : []).find(
     (person) =>
       typeof person?.role === "string" &&
       person.role.toLowerCase().includes("председатель")
   );
+  const factionsById = new Map(FACTIONS);
+  for (const faction of Array.isArray(factions) ? factions : []) {
+    const name = factionName(faction);
+    const id = getFactionStructureItemId(name);
+    if (id && !factionsById.has(id)) factionsById.set(id, name);
+  }
+  const factionItems = [...factionsById].map(([id, name]) => ({
+    id,
+    label: `Фракция\n${name}`,
+    href: `/deputies?faction=${encodeURIComponent(name)}`,
+    group: "factions",
+    kind: "faction",
+    defaultVisible: isDefaultFactionStructureItem(id),
+  }));
   const items = [
     {
       id: "chairperson",
@@ -114,13 +151,7 @@ export function buildSectionStructureItems({
       group: "leadership",
       kind: "leadership",
     },
-    ...FACTIONS.map(([id, name]) => ({
-      id,
-      label: `Фракция\n${name}`,
-      href: `/deputies?faction=${encodeURIComponent(name)}`,
-      group: "factions",
-      kind: "faction",
-    })),
+    ...factionItems,
     {
       id: "committee-section",
       label: "Комитеты Верховного Хурала (парламента) Республики Тыва",

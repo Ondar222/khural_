@@ -2008,8 +2008,9 @@ export default function SectionPage({ title: titleProp } = {}) {
         committees: committeesDeduped,
         commissions,
         government,
+        factions: structureFactions,
       }),
-    [committeesDeduped, commissions, government]
+    [committeesDeduped, commissions, government, structureFactions]
   );
   const structureItemsById = React.useMemo(
     () => new Map(structureItems.map((item) => [String(item.id), item])),

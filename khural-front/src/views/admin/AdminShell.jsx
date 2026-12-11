@@ -16,6 +16,7 @@ const NAV = [
   { key: "structure", labelKey: "adminNavStructure", label: "Схема структуры", href: "/admin/structure" },
   { key: "committee-reports", labelKey: "adminNavCommitteeReports", label: "Отчеты комитетов", href: "/admin/committee-reports" },
   { key: "commissions", labelKey: "adminNavCommissions", label: "Комиссии", href: "/admin/commissions" },
+  { key: "factions", labelKey: "adminNavFactions", label: "Фракции", href: "/admin/factions" },
   { key: "deputies", labelKey: "adminNavDeputies", label: "Депутаты", href: "/admin/deputies" },
   { key: "portals", labelKey: "adminNavPortals", label: "Порталы", href: "/admin/portals" },
   { key: "pages", labelKey: "adminNavPages", label: "Страницы", href: "/admin/pages" },

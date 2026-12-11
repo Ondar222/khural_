@@ -11,6 +11,7 @@ import {
 import AdminShell from "./AdminShell.jsx";
 import { useAdminData } from "../../hooks/useAdminData.js";
 import { SettingsApi } from "../../api/client.js";
+import { useData } from "../../context/DataContext.jsx";
 import {
   createDefaultSectionStructureLayout,
   extractSectionStructureSetting,
@@ -23,6 +24,7 @@ import { buildSectionStructureItems } from "../../utils/sectionStructureItems.js
 
 export default function AdminStructurePage() {
   const adminData = useAdminData();
+  const { factions } = useData();
   const { message } = App.useApp();
   const [loading, setLoading] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
@@ -34,8 +36,9 @@ export default function AdminStructurePage() {
       buildSectionStructureItems({
         committees: adminData.committees,
         commissions: adminData.commissions,
+        factions,
       }),
-    [adminData.committees, adminData.commissions]
+    [adminData.committees, adminData.commissions, factions]
   );
   const layout = React.useMemo(
     () => normalizeSectionStructureLayout(savedLayout, items),
@@ -81,7 +84,7 @@ export default function AdminStructurePage() {
       if (groups[targetGroup] && !groups[targetGroup].includes(itemId)) {
         groups[targetGroup].push(itemId);
       }
-      return { groups };
+      return { ...current, groups };
     });
   };
 
@@ -91,7 +94,7 @@ export default function AdminStructurePage() {
       const target = index + offset;
       if (target < 0 || target >= entries.length) return current;
       [entries[index], entries[target]] = [entries[target], entries[index]];
-      return { groups: { ...current.groups, [groupId]: entries } };
+      return { ...current, groups: { ...current.groups, [groupId]: entries } };
     });
   };
 

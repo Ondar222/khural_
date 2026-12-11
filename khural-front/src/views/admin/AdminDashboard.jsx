@@ -28,6 +28,7 @@ export default function AdminDashboard({
   broadcastsCount,
   broadcastsLoading,
   portalsCount,
+  factionsCount,
   photoAlbumsCount,
   photoAlbumsLoading,
   menuItemsCount,
@@ -81,6 +82,7 @@ export default function AdminDashboard({
         <StatCard label={t("adminNavStructure")} value="↕" href="/admin/structure" />
         <StatCard label={t("adminDashboardCommissions")} value={statsReady ? stats.commissions ?? 0 : "—"} href="/admin/commissions" />
         <StatCard label={t("adminDashboardDeputies")} value={statsReady ? stats.deputies ?? 0 : "—"} href="/admin/deputies" />
+        <StatCard label={t("adminDashboardFactions")} value={factionsCount ?? "—"} href="/admin/factions" />
         <StatCard
           label={t("adminDashboardPages")}
           value={adminPagesLoading ? "—" : adminPagesCount ?? "—"}

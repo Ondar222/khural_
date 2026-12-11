@@ -14,10 +14,12 @@ import {
 } from "../../utils/portalsOverrides.js";
 import { DEFAULT_PORTALS } from "./AdminPortalsPage.jsx";
 import { useI18n } from "../../context/I18nContext.jsx";
+import { useData } from "../../context/DataContext.jsx";
 
 export default function AdminDashboardPage() {
   const adminData = useAdminData();
   const { t } = useI18n();
+  const { factions, loading: dataLoading } = useData();
   const { items: broadcasts, loading: broadcastsLoading, reload: reloadBroadcasts } =
     useBroadcastLinks();
   const { message } = App.useApp();
@@ -156,6 +158,13 @@ export default function AdminDashboardPage() {
         broadcastsCount={broadcasts.length}
         broadcastsLoading={broadcastsLoading}
         portalsCount={portalsCount}
+        factionsCount={
+          dataLoading.deputies || dataLoading.structure
+            ? null
+            : Array.isArray(factions)
+              ? factions.length
+              : 0
+        }
         photoAlbumsCount={photoAlbumsCount}
         photoAlbumsLoading={photoAlbumsLoading}
         menuItemsCount={menuItemsCount}
