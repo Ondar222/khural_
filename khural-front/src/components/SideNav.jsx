@@ -776,7 +776,6 @@ function SideNavContent({
   const links = React.useMemo(() => {
     // Если переданы свои ссылки вручную, используем их
     if (Array.isArray(overrideLinks) && overrideLinks.length) return overrideLinks;
-    if (currentPageSlug) return pagesLinks;
 
     // Определяем стандартные ссылки для текущего раздела
     // Для большинства разделов используем специфичные ссылки (без дублирования с "Общими сведениями")
@@ -803,6 +802,15 @@ function SideNavContent({
       sectionDefaultLinks = defaultLinksCommissions;
     } else if (detectedSection === 'youth') {
       sectionDefaultLinks = defaultLinksYouth;
+    }
+
+    if (currentPageSlug) {
+      if (detectedSection === 'about' || detectedSection === 'common') {
+        return pagesLinks.length
+          ? [...defaultLinksAbout, ...pagesLinks]
+          : defaultLinksAbout;
+      }
+      return pagesLinks;
     }
 
     // Разделы с собственным курируемым боковым меню — не подменяем их меню шапки.

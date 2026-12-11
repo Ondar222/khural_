@@ -1,13 +1,63 @@
 import React from "react";
 import { useI18n } from "../context/I18nContext.jsx";
 import SideNav from "../components/SideNav.jsx";
+import {
+  deputyReceptionSchedule,
+  leadershipReceptionSchedule,
+} from "../data/appealsReceptionSchedules.js";
 
-// Ссылка на раздел «График приема граждан руководством и председателями комитетов»
-// с сайта khural.rtyva.ru (источник актуальных данных).
-const COMMITTEES_RECEPTIONS_URL = "https://khural.rtyva.ru/letters/receptions/176/";
-// Ссылка на раздел «График приема граждан депутатами Верховного Хурала»
-// с сайта khural.rtyva.ru (источник актуальных данных).
-const DEPUTIES_RECEPTIONS_URL = "https://khural.rtyva.ru/letters/receptions/131/";
+const tableCellStyle = {
+  border: "1px solid #d1d5db",
+  padding: "12px",
+  textAlign: "left",
+  verticalAlign: "top",
+  whiteSpace: "pre-line",
+};
+
+function ReceptionScheduleTable({ title, rows }) {
+  return (
+    <>
+      <h2 style={{ fontSize: 20, fontWeight: 700, margin: "28px 0 16px" }}>{title}</h2>
+      <div style={{ overflowX: "auto", marginBottom: 28 }}>
+        <table
+          style={{
+            borderCollapse: "collapse",
+            minWidth: 920,
+            width: "100%",
+            background: "#fff",
+          }}
+        >
+          <thead>
+            <tr>
+              {[
+                "№",
+                "Ф. И. О. депутата",
+                "Время приема",
+                "Место проведения",
+                "Контактное лицо, № тел.",
+              ].map((heading) => (
+                <th key={heading} scope="col" style={{ ...tableCellStyle, background: "#f3f4f6" }}>
+                  {heading}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, index) => (
+              <tr key={row.number} style={{ background: index % 2 ? "#f9fafb" : "#fff" }}>
+                <td style={tableCellStyle}>{row.number}</td>
+                <td style={tableCellStyle}>{row.name}</td>
+                <td style={tableCellStyle}>{row.schedule}</td>
+                <td style={tableCellStyle}>{row.location}</td>
+                <td style={tableCellStyle}>{row.contact}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
 
 export default function AppealsSchedule() {
   const { t } = useI18n();
@@ -24,52 +74,32 @@ export default function AppealsSchedule() {
             </div>
             <h1 className="h1-compact">{t("График приема граждан")}</h1>
 
-        <div className="tile" style={{ marginBottom: 24 }}>
-          <p style={{ fontSize: 16, lineHeight: 1.6, marginBottom: 24 }}>
-            Приём граждан в Верховном Хурале (парламенте) Республики Тыва осуществляется в соответствии с
-            установленным графиком. При обращении при себе необходимо иметь документ, удостоверяющий личность.
-          </p>
+            <div className="tile" style={{ marginBottom: 24 }}>
+              <p style={{ fontSize: 16, lineHeight: 1.6, margin: 0 }}>
+                Приём граждан в Верховном Хурале (парламенте) Республики Тыва осуществляется в
+                соответствии с установленным графиком. При обращении при себе необходимо иметь
+                документ, удостоверяющий личность.
+              </p>
+              <p style={{ fontSize: 15, lineHeight: 1.6, margin: "16px 0 0" }}>
+                Организацию личного приема граждан, в том числе предварительной записи, осуществляют
+                помощники Председателя и заместителя Председателя Верховного Хурала, специалисты
+                приемных руководителей, советники комитетов и помощники депутатов.
+              </p>
 
-          <h2 style={{ fontSize: 20, fontWeight: 700, marginTop: 0, marginBottom: 16 }}>
-            График приема граждан руководством и председателями комитетов Верховного Хурала
-            (парламента) Республики Тыва
-          </h2>
-          <p style={{ fontSize: 15, lineHeight: 1.6, marginBottom: 8 }}>
-            Организацию личного приема граждан, в том числе предварительной записи граждан на личный
-            приём, осуществляют помощники Председателя Верховного Хурала, помощник заместителя
-            Председателя Верховного Хурала, специалисты приемных руководителей, советник комитета,
-            помощник депутата Верховного Хурала.
-          </p>
-          <a
-            href={COMMITTEES_RECEPTIONS_URL}
-            className="link"
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{ fontSize: 15, lineHeight: 1.6 }}
-          >
-            График приема граждан руководством и председателями комитетов Верховного Хурала
-            (парламента) Республики Тыва →
-          </a>
+              <ReceptionScheduleTable
+                title="График приема граждан руководством и председателями комитетов Верховного Хурала (парламента) Республики Тыва"
+                rows={leadershipReceptionSchedule}
+              />
+              <ReceptionScheduleTable
+                title="График приема граждан депутатами Верховного Хурала Республики Тыва"
+                rows={deputyReceptionSchedule}
+              />
 
-          <h2 style={{ fontSize: 20, fontWeight: 700, marginTop: 32, marginBottom: 16 }}>
-            График приема граждан депутатами Верховного Хурала Республики Тыва
-          </h2>
-          <a
-            href={DEPUTIES_RECEPTIONS_URL}
-            className="link"
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{ fontSize: 15, lineHeight: 1.6 }}
-          >
-            График приема граждан депутатами Верховного Хурала Республики Тыва →
-          </a>
-
-          <p style={{ fontSize: 15, lineHeight: 1.6, marginBottom: 0 }}>
-            Для уточнения графика приёма депутатов и руководителей органов Верховного Хурала обращайтесь в
-            приёмную по телефонам, указанным в разделе «Контакты». Предварительная запись может быть
-            обязательной.
-          </p>
-        </div>
+              <p style={{ fontSize: 15, lineHeight: 1.6, marginBottom: 0 }}>
+                Для уточнения графика приема обращайтесь в приемную по телефонам, указанным в
+                разделе «Контакты». Предварительная запись может быть обязательной.
+              </p>
+            </div>
           </div>
           <SideNav loadPages={true} autoSection={true} />
         </div>

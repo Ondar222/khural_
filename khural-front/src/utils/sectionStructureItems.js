@@ -89,18 +89,36 @@ function deduplicateCommittees(items) {
   return [...byTitle.values()];
 }
 
-function getStructureCommittees(committees) {
-  const active = (Array.isArray(committees) ? committees : []).filter(
+export function getStructureCommittees(committees) {
+  const all = Array.isArray(committees) ? committees : [];
+  const active = all.filter(
     (committee) =>
       normalizeBool(committee?.isActive ?? committee?.is_active, true) !== false
   );
-  const byId = new Map(active.map((committee) => [String(committee?.id ?? ""), committee]));
+  const byId = new Map(all.map((committee) => [String(committee?.id ?? ""), committee]));
+  const inactiveTitles = new Set(
+    all
+      .filter(
+        (committee) =>
+          normalizeBool(committee?.isActive ?? committee?.is_active, true) === false
+      )
+      .map((committee) => normalizeTitle(committeeTitle(committee)))
+      .filter(Boolean)
+  );
   const selected = [];
   const seenIds = new Set();
 
   for (const fallback of DEFAULT_STRUCTURE_COMMITTEES) {
-    const committee = byId.get(String(fallback.id)) || fallback;
-    const id = String(committee?.id ?? "");
+    const id = String(fallback.id);
+    const existing = byId.get(id);
+    if (
+      (existing &&
+        normalizeBool(existing?.isActive ?? existing?.is_active, true) === false) ||
+      (!existing && inactiveTitles.has(normalizeTitle(committeeTitle(fallback))))
+    ) {
+      continue;
+    }
+    const committee = existing || fallback;
     if (id && !seenIds.has(id)) {
       selected.push(committee);
       seenIds.add(id);
