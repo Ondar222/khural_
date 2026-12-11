@@ -5,6 +5,10 @@
 **/.next/
 **/uploads/
 **/public/tinymce/
+!**/public/tinymce/
+**/public/tinymce/**
+!**/public/tinymce/langs/
+!**/public/tinymce/langs/ru.js
 .env
 .env.*
 .DS_Store
