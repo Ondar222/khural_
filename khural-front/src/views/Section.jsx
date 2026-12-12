@@ -6,7 +6,12 @@ import { useI18n } from "../context/I18nContext.jsx";
 import SideNav from "../components/SideNav.jsx";
 import PersonDetail from "../components/PersonDetail.jsx";
 import { normalizeFilesUrl } from "../utils/filesUrl.js";
-import { extractPageHtml, extractPageTitle, getPreferredLocaleToken } from "../utils/pages.js";
+import {
+  extractPageHtml,
+  extractPageTitle,
+  getPreferredLocaleToken,
+  hasLocalizedPageHtml,
+} from "../utils/pages.js";
 import { getApparatusNavLinks } from "../utils/apparatusLinks.js";
 import { sectionHref } from "../utils/sectionLinks.js";
 import { APPARATUS_SECTIONS } from "../utils/apparatusContent.js";
@@ -140,6 +145,9 @@ function SectionCmsDetail({ title, noGoldUnderline }) {
     const locale = getPreferredLocaleToken(lang);
     const html = extractPageHtml(pageFromAdmin, locale);
     const pageTitle = extractPageTitle(pageFromAdmin, locale, title);
+    const hasTuvanTitle =
+      locale === "tyv" && pageTitle !== extractPageTitle(pageFromAdmin, "ru", title);
+    const hasTuvanContent = locale === "tyv" && hasLocalizedPageHtml(pageFromAdmin, locale);
     const shouldHideSidebar = title === "Повестки комитетов" || title === "Отчеты комитетов" || title === "Отчеты комитетов 3 созыва" || title === "Отчеты комитетов 4 созыва";
     const backButtonHref = title === "Отчеты комитетов 3 созыва" || title === "Отчеты комитетов 4 созыва"
       ? sectionHref("Отчеты комитетов")
@@ -156,9 +164,25 @@ function SectionCmsDetail({ title, noGoldUnderline }) {
                   </a>
                 </div>
               )}
-              <h1 className={titleClass}>{pageTitle}</h1>
+              <h1
+                className={titleClass}
+                lang={hasTuvanTitle ? "tyv" : undefined}
+                translate={hasTuvanTitle ? "no" : undefined}
+                data-no-auto-translate={hasTuvanTitle ? "true" : undefined}
+              >
+                {pageTitle}
+              </h1>
               <div className="card" style={{ padding: 18, marginTop: 20 }}>
-                {html ? <div dangerouslySetInnerHTML={{ __html: html }} /> : <div>—</div>}
+                {html ? (
+                  <div
+                    lang={hasTuvanContent ? "tyv" : undefined}
+                    translate={hasTuvanContent ? "no" : undefined}
+                    data-no-auto-translate={hasTuvanContent ? "true" : undefined}
+                    dangerouslySetInnerHTML={{ __html: html }}
+                  />
+                ) : (
+                  <div>—</div>
+                )}
               </div>
               <div style={{ marginTop: 20 }}>
                 <a href={`/admin/pages`} className="btn" style={{ fontSize: 14 }}>

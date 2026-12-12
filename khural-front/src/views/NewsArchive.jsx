@@ -346,7 +346,13 @@ export default function NewsArchive() {
                 }
               />
 
-              <div className="prose" style={{ marginTop: 16 }}>
+              <div
+                className="prose"
+                style={{ marginTop: 16 }}
+                lang={lang === "ty" ? "tyv" : undefined}
+                translate={lang === "ty" ? "no" : undefined}
+                data-no-auto-translate={lang === "ty" ? "true" : undefined}
+              >
                 {(localized.excerpt || item.excerpt) ? (
                   looksLikeHtml(localized.excerpt || item.excerpt) ? (
                     <div dangerouslySetInnerHTML={{ __html: String(localized.excerpt || item.excerpt) }} />

@@ -1,7 +1,10 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { PublicApi } from "../api/client.js";
 import { useI18n } from "../context/I18nContext.jsx";
-import { rememberTuvanText } from "../utils/translationMemory.js";
+import {
+  isKnownTuvanText,
+  rememberTuvanText,
+} from "../utils/translationMemory.js";
 
 /**
  * Типы языков для перевода
@@ -342,6 +345,9 @@ export function useTranslation(options = {}) {
           to,
         };
       }
+      if ((to === "ty" || to === "tyv") && isKnownTuvanText(text)) {
+        return { original: text, translated: text, from, to };
+      }
 
       const cacheKeyStr = translationCacheKey(from, to, text);
       const cachedTranslation = translationCache.get(cacheKeyStr);
@@ -390,6 +396,9 @@ export function useTranslation(options = {}) {
       const missingIndices = new Map();
       const results = texts.map((text, index) => {
         const original = typeof text === "string" ? text : String(text ?? "");
+        if ((to === "ty" || to === "tyv") && isKnownTuvanText(original)) {
+          return { original, translated: original, from, to };
+        }
         const cacheKeyStr = translationCacheKey(from, to, original);
         const cached = translationCache.get(cacheKeyStr);
         if (cached) {

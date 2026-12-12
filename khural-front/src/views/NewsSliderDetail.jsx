@@ -196,7 +196,14 @@ export default function NewsSliderDetail() {
                 {t("backToNewsList")}
               </a>
               <div>
-                <h1 style={{ marginBottom: 8, display: "block" }}>{displayTitle}</h1>
+                <h1
+                  style={{ marginBottom: 8, display: "block" }}
+                  lang={useTy ? "tyv" : undefined}
+                  translate={useTy ? "no" : undefined}
+                  data-no-auto-translate={useTy ? "true" : undefined}
+                >
+                  {displayTitle}
+                </h1>
                 {date ? (
                   <div style={{ color: "#6b7280", marginBottom: 16 }}>
                     {formatRuDateMaybe(date)} · {mainEventsLabel}
@@ -289,7 +296,13 @@ export default function NewsSliderDetail() {
                   </div>
                 ) : null}
 
-                <div className="prose" style={{ marginTop: 16 }}>
+                <div
+                  className="prose"
+                  style={{ marginTop: 16 }}
+                  lang={useTy ? "tyv" : undefined}
+                  translate={useTy ? "no" : undefined}
+                  data-no-auto-translate={useTy ? "true" : undefined}
+                >
                   {body ? (isHtml ? <div dangerouslySetInnerHTML={{ __html: body }} /> : <p>{body}</p>) : null}
                 </div>
 

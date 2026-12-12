@@ -146,6 +146,9 @@ export default function EventModal({ open, onClose, events }) {
                       <div
                         className="prose"
                         style={{ marginTop: 8 }}
+                        lang={isTy ? "tyv" : undefined}
+                        translate={isTy ? "no" : undefined}
+                        data-no-auto-translate={isTy ? "true" : undefined}
                         dangerouslySetInnerHTML={{ __html: raw }}
                       />
                     );
