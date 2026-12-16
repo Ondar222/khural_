@@ -431,6 +431,7 @@ function SideNavContent({
       "^/about/istoriya-parlamentarizma$": "about",
       "^/about/polnomochiya$": "about",
       "^/about$": "about",
+      "^/about/": "about",
       "^/section$": "structure",
       "^/section/": "structure",
       "^/struct/": "structure",
@@ -854,7 +855,12 @@ function SideNavContent({
   if (currentPageSlug && finalLinks.length === 0) return null;
 
   return (
-    <aside className={`sidenav ${className || ""}`.trim()} aria-label="Ссылки раздела">
+    <aside
+      className={`sidenav ${className || ""}`.trim()}
+      aria-label="Ссылки раздела"
+      translate="no"
+      data-no-auto-translate
+    >
       <h3 style={{ marginTop: 0 }}>{titleText}</h3>
       <div className="sidenav__list">
         {finalLinks.map((l, i) => {

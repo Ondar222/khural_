@@ -39,8 +39,16 @@ export function rememberTuvanText(value) {
   knownTuvanTexts.add(key);
 }
 
-/** True для сохранённого перевода или текста с буквами, характерными для тувинского языка. */
+// Характерные для тувинского буквы (включая ӊ/Ӧ, которых нет в обычной
+// кириллице) и частые окончания: Медээлер, Документилер, Депутаттар и т. п.
+// Уже переведённый текст не должен прогоняться через переводчик повторно —
+// иначе он искажается в «другой тюркский».
+const TUVAN_LETTERS = /[ңөүӊӦ]/iu;
+const TUVAN_ENDINGS = /[\p{L}-]{4,}(?:лар|лер|тар)(?=$|[\s\p{P}])/iu;
+
+/** True для сохранённого перевода или текста с признаками тувинского языка. */
 export function isKnownTuvanText(value) {
   const key = normalizeTranslationKey(value);
-  return key.length > 0 && (knownTuvanTexts.has(key) || /[ңөү]/iu.test(key));
+  if (!key) return false;
+  return knownTuvanTexts.has(key) || TUVAN_LETTERS.test(key) || TUVAN_ENDINGS.test(key);
 }

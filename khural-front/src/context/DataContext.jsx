@@ -1996,32 +1996,21 @@ export default function DataProvider({ children, initialData = null }) {
       .catch((e) => markError("authorities", e))
       .finally(() => markLoading("authorities", false));
 
-    // Committees: сначала пробуем загрузить из API, затем fallback на статический файл
+    // Committees: единый источник данных для всех публичных страниц — API.
     markLoading("committees", true);
     (async () => {
       try {
-        // Пробуем загрузить из API
         const apiCommittees = await CommitteesApi.list({ all: true }).catch(() => null);
-        const staticCommittees = await fetchJson("/data/committees.json").catch(() => null);
-        const merged = mergeCommitteesPreferApi(apiCommittees, staticCommittees);
-        if (Array.isArray(merged) && merged.length > 0) {
+        if (Array.isArray(apiCommittees)) {
           if (env.DEV) {
-            const apiCount = Array.isArray(apiCommittees) ? apiCommittees.length : 0;
-            const staticCount = Array.isArray(staticCommittees) ? staticCommittees.length : 0;
             console.log(
-              "[DataContext] Загружено комитетов (API + структура):",
-              merged.length,
-              "API:",
-              apiCount,
-              "Статические:",
-              staticCount
+              "[DataContext] Комитеты загружены из API:",
+              apiCommittees.length
             );
           }
-          setCommittees(merged);
-        } else if (Array.isArray(apiCommittees)) {
           setCommittees(apiCommittees);
-        } else if (Array.isArray(staticCommittees)) {
-          setCommittees(staticCommittees);
+        } else {
+          setCommittees([]);
         }
       } catch (e) {
         if (env.DEV) {

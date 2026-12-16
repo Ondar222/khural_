@@ -1,11 +1,11 @@
 import React from "react";
 import { useI18n } from "../context/I18nContext.jsx";
 import { useTranslation } from "../hooks/useTranslation.js";
-import { isKnownTuvanText } from "../utils/translationMemory.js";
+import { isKnownTuvanText, rememberTuvanText } from "../utils/translationMemory.js";
 
 const translatedNodes = new WeakMap();
 const EXCLUDED_TEXT_ELEMENTS =
-  "script, style, noscript, textarea, input, option, [contenteditable='true'], [translate='no'], [data-no-auto-translate], [aria-hidden='true']";
+  "script, style, noscript, textarea, input, option, [contenteditable='true'], [translate='no'], [lang='tyv'], [data-no-auto-translate], [aria-hidden='true']";
 
 function isTranslatableTextNode(node, root) {
   if (node?.nodeType !== Node.TEXT_NODE || !node.nodeValue?.trim()) return false;
@@ -86,6 +86,9 @@ export default function AutomaticPageTranslator({ rootRef, enabled = true }) {
             original: originals[index],
             translated: translatedValue,
           });
+          // Запоминаем результат, чтобы новые DOM-узлы с этим же текстом
+          // (после ре-рендера React) не переводились повторно.
+          rememberTuvanText(translatedValue);
           node.nodeValue = translatedValue;
         });
       } catch {

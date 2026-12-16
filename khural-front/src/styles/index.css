@@ -7859,6 +7859,27 @@ body:has(.auth-page) {
   margin: 0 2px;
 }
 
+/* Breadcrumbs sit directly above the page title, so keep their block tight:
+   the generic .section padding (32px) added a large empty gap on every page. */
+.section--breadcrumbs {
+  padding-top: 10px;
+  padding-bottom: 0;
+}
+
+/* First content section after the crumbs usually starts with h1. */
+.main-content > .section--breadcrumbs + .section {
+  padding-top: 16px;
+}
+
+@media (max-width: 768px) {
+  .section--breadcrumbs {
+    padding-top: 8px;
+  }
+  .main-content > .section--breadcrumbs + .section {
+    padding-top: 12px;
+  }
+}
+
 /* Generic page layout with right aside */
 .page-grid {
   display: grid;

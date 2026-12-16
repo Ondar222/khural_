@@ -1,4 +1,3 @@
-import { DEFAULT_STRUCTURE_COMMITTEES } from "./committeesOverrides.js";
 import { normalizeBool } from "./bool.js";
 import { sectionHref } from "./sectionLinks.js";
 
@@ -36,12 +35,14 @@ const RELATED_COMMITTEES = [
     id: "related-committee:mezhregionalnye-svyazi",
     label: "Комитет Верховного Хурала (парламента) Республики Тыва по межрегиональным связям",
     href: "/commission?id=mezhregionalnye-svyazi",
+    keywords: ["межрегиональн"],
   },
   {
     id: "related-committee:smi-obshestvo",
     label:
       "Комитет Верховного Хурала (парламента) Республики Тыва по взаимодействию со средствами массовой информации и общественными организациями",
     href: "/commission?id=smi-obshestvo",
+    keywords: ["массовой информации"],
   },
 ];
 
@@ -95,43 +96,16 @@ export function getStructureCommittees(committees) {
     (committee) =>
       normalizeBool(committee?.isActive ?? committee?.is_active, true) !== false
   );
-  const byId = new Map(all.map((committee) => [String(committee?.id ?? ""), committee]));
-  const inactiveTitles = new Set(
-    all
-      .filter(
-        (committee) =>
-          normalizeBool(committee?.isActive ?? committee?.is_active, true) === false
-      )
-      .map((committee) => normalizeTitle(committeeTitle(committee)))
-      .filter(Boolean)
-  );
-  const selected = [];
-  const seenIds = new Set();
+  return deduplicateCommittees(active);
+}
 
-  for (const fallback of DEFAULT_STRUCTURE_COMMITTEES) {
-    const id = String(fallback.id);
-    const existing = byId.get(id);
-    if (
-      (existing &&
-        normalizeBool(existing?.isActive ?? existing?.is_active, true) === false) ||
-      (!existing && inactiveTitles.has(normalizeTitle(committeeTitle(fallback))))
-    ) {
-      continue;
-    }
-    const committee = existing || fallback;
-    if (id && !seenIds.has(id)) {
-      selected.push(committee);
-      seenIds.add(id);
-    }
-  }
-  for (const committee of active) {
-    const id = String(committee?.id ?? "");
-    if (id && !seenIds.has(id)) {
-      selected.push(committee);
-      seenIds.add(id);
-    }
-  }
-  return deduplicateCommittees(selected);
+function filterRelatedCommittees(activeCommittees) {
+  const titles = activeCommittees.map((committee) => normalizeTitle(committeeTitle(committee)));
+  return RELATED_COMMITTEES.filter((item) =>
+    item.keywords.some((keyword) =>
+      titles.some((title) => title.includes(normalizeTitle(keyword)))
+    )
+  );
 }
 
 export function buildSectionStructureItems({
@@ -159,6 +133,7 @@ export function buildSectionStructureItems({
     kind: "faction",
     defaultVisible: isDefaultFactionStructureItem(id),
   }));
+  const activeCommittees = getStructureCommittees(committees);
   const items = [
     {
       id: "chairperson",
@@ -177,7 +152,7 @@ export function buildSectionStructureItems({
       group: "committees",
       kind: "committee-heading",
     },
-    ...getStructureCommittees(committees).map((committee) => ({
+    ...activeCommittees.map((committee) => ({
       id: `committee:${encodeURIComponent(normalizeTitle(committeeTitle(committee)))}`,
       legacyIds: legacyCommitteeIds(committee),
       label: committeeTitle(committee),
@@ -185,8 +160,10 @@ export function buildSectionStructureItems({
       group: "committees",
       kind: "committee",
     })),
-    ...RELATED_COMMITTEES.map((committee) => ({
-      ...committee,
+    ...filterRelatedCommittees(activeCommittees).map((committee) => ({
+      id: committee.id,
+      label: committee.label,
+      href: committee.href,
       group: "relatedCommittees",
       kind: "related-committee",
     })),

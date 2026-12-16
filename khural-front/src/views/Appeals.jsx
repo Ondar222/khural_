@@ -24,7 +24,7 @@ export default function Appeals() {
             <li><strong>переданы лично</strong></li>
             <li>
               <a
-                href="https://khural.yurta.site/appeals"
+                href="/appeals/letter"
                 className="link appeals-page__link"
                 target="_blank"
                 rel="noopener noreferrer"

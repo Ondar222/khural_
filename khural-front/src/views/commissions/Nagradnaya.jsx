@@ -166,37 +166,25 @@ export default function Nagradnaya() {
           <h4>Дополнительные документы:</h4>
           <ul style={{ listStyle: "none", padding: 0 }}>
             <li style={{ marginBottom: "1rem" }}>
-              <a
-                href="https://khural.rtyva.ru/struct/komissii/114/13818/"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
+              <span>
                 О внесении изменений в постановление Верховного Хурала (парламента) Республики Тыва
                 "Об утверждении Положения о Почетной грамоте Верховного Хурала (парламента)
                 Республики Тыва и Положения о Благодарности Председателя Верховного Хурала
                 (парламента) РТ"
-              </a>
+              </span>
             </li>
             <li style={{ marginBottom: "1rem" }}>
-              <a
-                href="https://khural.rtyva.ru/struct/komissii/114/13812/"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
+              <span>
                 ПОЛОЖЕНИЕ О ПОЧЕТНОЙ ГРАМОТЕ ВЕРХОВНОГО ХУРАЛА (ПАРЛАМЕНТА) РЕСПУБЛИКИ ТЫВА И
                 ПОЛОЖЕНИЕ О БЛАГОДАРНОСТИ ПРЕДСЕДАТЕЛЯ ВЕРХОВНОГО ХУРАЛА (ПАРЛАМЕНТА) РЕСПУБЛИКИ
                 ТЫВА
-              </a>
+              </span>
             </li>
             <li style={{ marginBottom: "1rem" }}>
-              <a
-                href="https://khural.rtyva.ru/struct/komissii/114/13820/"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
+              <span>
                 Положение памятной медали Верховного Хурала (парламента) Республики Тыва "За помощь
                 в СВО"
-              </a>
+              </span>
               <br />
               <a
                 href="/docs/%E2%84%96%202216%20%D0%9F%D0%92%D0%A5-III%20%D0%BE%D1%82%2024.10.2023.pdf"
@@ -208,13 +196,7 @@ export default function Nagradnaya() {
               </a>
             </li>
             <li style={{ marginBottom: "1rem", display: "flex", flexDirection: "column" }}>
-              <a
-                href="https://khural.rtyva.ru/struct/komissii/114/"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Бланк Наградного листа
-              </a>
+              <span>Бланк Наградного листа</span>
             </li>
           </ul>
         </div>

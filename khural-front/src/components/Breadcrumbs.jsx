@@ -484,7 +484,7 @@ export default function Breadcrumbs() {
   if (base === "/") return null;
 
   return (
-    <div className="section" aria-label="Хлебные крошки">
+    <div className="section section--breadcrumbs" aria-label="Хлебные крошки">
       <div className="container">
         <nav className="breadcrumbs">
           {trail.map((c, idx) => {

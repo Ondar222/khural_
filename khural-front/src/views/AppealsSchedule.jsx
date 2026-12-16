@@ -5,6 +5,7 @@ import {
   deputyReceptionSchedule,
   leadershipReceptionSchedule,
 } from "../data/appealsReceptionSchedules.js";
+import { useData } from "../context/DataContext.jsx";
 
 const tableCellStyle = {
   border: "1px solid #d1d5db",
@@ -61,6 +62,48 @@ function ReceptionScheduleTable({ title, rows }) {
 
 export default function AppealsSchedule() {
   const { t } = useI18n();
+  const { deputies } = useData();
+
+  const deputyRows = React.useMemo(() => {
+    const apiDeputies = (Array.isArray(deputies) ? deputies : []).filter((deputy) => {
+      const active = deputy?.isActive ?? deputy?.is_active;
+      return active !== false && (deputy?.structureType !== "apparatus");
+    });
+
+    if (apiDeputies.length === 0) return deputyReceptionSchedule;
+
+    const staticByName = new Map(
+      deputyReceptionSchedule.map((row) => [
+        String(row.name || "").replace(/\s+/g, " ").trim().toLowerCase(),
+        row,
+      ])
+    );
+
+    return apiDeputies
+      .map((deputy, index) => {
+        const name = String(
+          deputy.fullName || deputy.full_name || deputy.name || deputy.title || ""
+        ).trim();
+        if (!name) return null;
+        const key = name.replace(/\s+/g, " ").trim().toLowerCase();
+        const staticRow = staticByName.get(key);
+        const reception = deputy.receptionSchedule || deputy.reception_schedule || deputy.reception;
+        const receptionText =
+          typeof reception === "string"
+            ? reception.replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim()
+            : reception?.notes
+              ? String(reception.notes).replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim()
+              : "";
+        return {
+          number: index + 1,
+          name,
+          schedule: receptionText || staticRow?.schedule || "График приема уточняется",
+          location: staticRow?.location || "Верховный Хурал (парламент) Республики Тыва",
+          contact: staticRow?.contact || "Приемная Верховного Хурала",
+        };
+      })
+      .filter(Boolean);
+  }, [deputies]);
 
   return (
     <section className="section">
@@ -92,7 +135,7 @@ export default function AppealsSchedule() {
               />
               <ReceptionScheduleTable
                 title="График приема граждан депутатами Верховного Хурала Республики Тыва"
-                rows={deputyReceptionSchedule}
+                rows={deputyRows}
               />
 
               <p style={{ fontSize: 15, lineHeight: 1.6, marginBottom: 0 }}>

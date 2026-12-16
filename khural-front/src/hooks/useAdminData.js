@@ -1592,11 +1592,6 @@ export function useAdminData() {
 
   const updateCommittee = React.useCallback(async (id, payload) => {
     const sid = String(id);
-    const systemId = sid.replace(/^local-static-/, "");
-    if (SYSTEM_COMMITTEE_IDS.includes(systemId) && payload?.isActive === false) {
-      message.warning("Комитеты структуры нельзя отключить или удалить.");
-      return;
-    }
     setBusy(true);
     try {
       const convocationId = await resolveConvocationApiId(
