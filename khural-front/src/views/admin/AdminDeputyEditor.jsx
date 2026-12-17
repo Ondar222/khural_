@@ -12,6 +12,10 @@ import { normalizeFilesUrl } from "../../utils/filesUrl.js";
 import { AlertIcon } from "../../components/icons/LinearIcons.jsx";
 import { getConvocationNumber } from "../../utils/convocationIdentity.js";
 import {
+  loadDeputyStructureRoles,
+  saveDeputyStructureRole,
+} from "../../utils/deputyStructureRoles.js";
+import {
   formatConvocationLabelWithYears,
   mapOldSiteConvocationIdToCanonical,
 } from "../../utils/convocationLabels.js";
@@ -151,17 +155,58 @@ async function loadBiographyFromPersonsInfo(deputyId, deputyName, externalId) {
   }
 }
 
+/** Плоский текст с переносами строк → HTML для TinyMCE (если это ещё не HTML). */
+function htmlFromPlainText(value) {
+  const s = String(value ?? "");
+  if (!s.trim()) return "";
+  if (/<\/?[a-z][\s\S]*>/i.test(s)) return s;
+  return s
+    .split(/\n{2,}/)
+    .map((block) =>
+      `<p>${block
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/\n/g, "<br>")}</p>`
+    )
+    .join("");
+}
+
 function normalizeInitial(d) {
   const row = d && typeof d === "object" ? d : {};
   const biographyRaw = row.biography || row.bio || row.description || "";
   const receptionRaw = row.receptionSchedule || row.reception_schedule || "";
   const isActive = row.isActive ?? row.is_active;
-  const receptionText =
-    typeof receptionRaw === "string"
-      ? receptionRaw
-      : receptionRaw && typeof receptionRaw === "object" && typeof receptionRaw.notes === "string"
-        ? receptionRaw.notes
-        : "";
+  const receptionText = (() => {
+    if (typeof receptionRaw === "string") return receptionRaw;
+    if (!receptionRaw || typeof receptionRaw !== "object") return "";
+    const direct =
+      receptionRaw.notes ||
+      receptionRaw.descriptionReception ||
+      receptionRaw.description ||
+      receptionRaw.text ||
+      "";
+    if (typeof direct === "string" && direct.trim()) return direct;
+    const workingDays = Array.isArray(receptionRaw.workingDays) ? receptionRaw.workingDays : [];
+    const dayNames = {
+      monday: "Понедельник",
+      tuesday: "Вторник",
+      wednesday: "Среда",
+      thursday: "Четверг",
+      friday: "Пятница",
+      saturday: "Суббота",
+      sunday: "Воскресенье",
+    };
+    return workingDays
+      .filter((day) => day?.isWorking === true)
+      .map((day) => {
+        const name = dayNames[day.dayOfWeek] || day.dayOfWeek || "";
+        const time = day.startTime && day.endTime ? `${day.startTime}-${day.endTime}` : "";
+        return [name, time].filter(Boolean).join(": ");
+      })
+      .filter(Boolean)
+      .join("\n");
+  })();
   return {
     fullName: row.fullName || row.full_name || row.name || "",
     faction: row.faction || "",
@@ -196,11 +241,11 @@ function normalizeInitial(d) {
     structureType: row.structureType || row.structure_type || "",
     role: row.role || "",
     // API can store HTML as escaped text; decode so admin sees real tags (<p>..</p>).
-    biography: decodeHtmlEntities(biographyRaw),
+    biography: htmlFromPlainText(decodeHtmlEntities(biographyRaw)),
     email: row.email || row.contacts?.email || "",
     phoneNumber: row.phoneNumber || row.phone_number || row.contacts?.phone || row.phone || "",
     address: row.address || row.contacts?.address || "",
-    receptionSchedule: decodeHtmlEntities(receptionText),
+    receptionSchedule: htmlFromPlainText(decodeHtmlEntities(receptionText)),
   };
 }
 
@@ -219,7 +264,6 @@ export default function AdminDeputyEditor({ mode, deputyId, canWrite }) {
   const { message } = App.useApp();
   const { navigate } = useHashRoute();
   const { reload, deputies, factions, districts, committees, convocations, setFactions } = useData();
-  console.log("[AdminDeputyEditor] DataContext convocations:", convocations);
   const [form] = Form.useForm();
   const [loading, setLoading] = React.useState(mode === "edit");
   const [saving, setSaving] = React.useState(false);
@@ -228,8 +272,13 @@ export default function AdminDeputyEditor({ mode, deputyId, canWrite }) {
   const structureType = Form.useWatch("structureType", form);
   const isDeceased = Form.useWatch("isDeceased", form);
   const fullNameValue = Form.useWatch("fullName", form);
-  const biographyValue = Form.useWatch("biography", form);
-  const receptionScheduleValue = Form.useWatch("receptionSchedule", form);
+  // Исходный объект графика приёма (из API) — чтобы при сохранении не потерять его поля.
+  const originalReceptionRef = React.useRef(null);
+  // Актуальные списки из DataContext без перезапуска загрузки формы при их обновлении.
+  const deputiesRef = React.useRef(deputies);
+  React.useEffect(() => {
+    deputiesRef.current = deputies;
+  }, [deputies]);
   const [newFactionOpen, setNewFactionOpen] = React.useState(false);
   const [newFactionName, setNewFactionName] = React.useState("");
   const [newDistrictOpen, setNewDistrictOpen] = React.useState(false);
@@ -241,6 +290,7 @@ export default function AdminDeputyEditor({ mode, deputyId, canWrite }) {
   const [lookupBusy, setLookupBusy] = React.useState(false);
   const [factionEntities, setFactionEntities] = React.useState([]);
   const [districtEntities, setDistrictEntities] = React.useState([]);
+  const [convocationEntities, setConvocationEntities] = React.useState([]);
 
   // Те же списки, что в фильтрах на странице «Депутаты»: API + структура + из депутатов (поле + биография)
   const factionOptions = React.useMemo(
@@ -251,6 +301,28 @@ export default function AdminDeputyEditor({ mode, deputyId, canWrite }) {
     () => buildDistrictOptions(districts, deputies),
     [districts, deputies]
   );
+
+  // Опции созывов: value = ID из API (как в convocationIds), label = название.
+  // Если API-справочник ещё не загружен — fallback на строковые названия из DataContext.
+  const convocationOptions = React.useMemo(() => {
+    const source =
+      Array.isArray(convocationEntities) && convocationEntities.length
+        ? convocationEntities
+        : Array.isArray(convocations)
+          ? convocations
+          : [];
+    return source
+      .map((c) => {
+        if (c && typeof c === "object") {
+          const id = String(c.id ?? c.name ?? "").trim();
+          const label = String(c.name || c.title || `Созыв ${c.id}`).trim();
+          return id ? { value: id, label } : null;
+        }
+        const s = String(c ?? "").trim();
+        return s ? { value: s, label: s } : null;
+      })
+      .filter(Boolean);
+  }, [convocationEntities, convocations]);
 
   const deputyIdNum = React.useMemo(() => {
     const n = Number(deputyId);
@@ -524,12 +596,14 @@ export default function AdminDeputyEditor({ mode, deputyId, canWrite }) {
   const refreshLookups = React.useCallback(async () => {
     setLookupBusy(true);
     try {
-      const [fs, ds] = await Promise.all([
+      const [fs, ds, convs] = await Promise.all([
         PersonsApi.listFactionsAll().catch(() => []),
         PersonsApi.listDistrictsAll().catch(() => []),
+        ConvocationsApi.list({ activeOnly: false }).catch(() => []),
       ]);
       setFactionEntities(Array.isArray(fs) ? fs : []);
       setDistrictEntities(Array.isArray(ds) ? ds : []);
+      setConvocationEntities(Array.isArray(convs) ? convs : []);
     } finally {
       setLookupBusy(false);
     }
@@ -656,16 +730,9 @@ export default function AdminDeputyEditor({ mode, deputyId, canWrite }) {
       setLoading(true);
       try {
         const fromApi = await PersonsApi.getById(id).catch(() => null);
-        const fromLocal = getLocalDeputyById(deputies, id);
+        const fromLocal = getLocalDeputyById(deputiesRef.current, id);
         const ov = readDeputiesOverrides();
         const patch = ov?.updatedById && typeof ov.updatedById === "object" ? ov.updatedById[String(id)] : null;
-        console.log("[AdminDeputyEditor] Load debug:", { 
-          id, 
-          hasPatch: !!patch, 
-          patchConvocationIds: patch?.convocationIds,
-          apiConvocationIds: fromApi?.convocationIds,
-          localConvocationIds: fromLocal?.convocationIds 
-        });
         // База — локальный список (биография, контакты из DataContext); поверх — непустые поля из API, затем patch
         let base = fromLocal && typeof fromLocal === "object" ? { ...fromLocal } : (fromApi || fromLocal || patch);
         if (fromApi && typeof fromApi === "object") {
@@ -742,6 +809,21 @@ export default function AdminDeputyEditor({ mode, deputyId, canWrite }) {
           }
         }
 
+        // 5) Тип структуры и роль: в API Person таких полей нет — берём из настроек сайта
+        const storedStructureRoles = await loadDeputyStructureRoles().catch(() => ({}));
+        if (!alive) return;
+        const storedRole = storedStructureRoles[String(id)] || {};
+        if (src && typeof src === "object") {
+          if (!src.structureType && storedRole.structureType) src.structureType = storedRole.structureType;
+          if (!src.role && storedRole.role) src.role = storedRole.role;
+        }
+        // Запоминаем исходный объект графика приёма, чтобы не потерять его поля при сохранении
+        const receptionSource = src?.receptionSchedule ?? src?.reception_schedule ?? null;
+        originalReceptionRef.current =
+          receptionSource && typeof receptionSource === "object" && !Array.isArray(receptionSource)
+            ? receptionSource
+            : null;
+
         const normalized = normalizeInitial(src);
         form.setFieldsValue(normalized);
         // Если созывы не заданы в API/overrides — подставляем из deputy_convocation_mapping.json по ФИО
@@ -750,8 +832,10 @@ export default function AdminDeputyEditor({ mode, deputyId, canWrite }) {
           normalized.fullName &&
           String(normalized.fullName).trim()
         ) {
-          const convList = Array.isArray(convocations) ? convocations : [];
-          if (convList.length > 0) {
+          // Созывы всегда берём из API-справочника (актуальные ID), а не из строк DataContext.
+          const convList = await ConvocationsApi.list({ activeOnly: false }).catch(() => []);
+          if (!alive) return;
+          if (Array.isArray(convList) && convList.length > 0) {
             try {
               const mapping = await fetch("/data/deputy_convocation_mapping.json")
                 .then((r) => (r.ok ? r.json() : {}))
@@ -773,15 +857,8 @@ export default function AdminDeputyEditor({ mode, deputyId, canWrite }) {
               if (convTokens && convTokens.length > 0) {
                 const resolvedIds = [];
                 for (const token of convTokens) {
-                  const c = convList.find(
-                    (it) =>
-                      String(it?.number ?? it?.name ?? "").trim().toUpperCase() === String(token).toUpperCase() ||
-                      (it?.name && String(it.name).toLowerCase().includes("первый") && token === "I") ||
-                      (it?.name && String(it.name).toLowerCase().includes("второй") && token === "II") ||
-                      (it?.name && String(it.name).toLowerCase().includes("третий") && token === "III") ||
-                      (it?.name && String(it.name).toLowerCase().includes("четвертый") && token === "IV")
-                  );
-                  if (c && c.id) resolvedIds.push(String(c.id));
+                  const c = convList.find((it) => getConvocationNumber(it) === token);
+                  if (c && c.id != null) resolvedIds.push(String(c.id));
                 }
                 if (resolvedIds.length > 0 && alive) form.setFieldValue("convocationIds", resolvedIds);
               }
@@ -809,7 +886,7 @@ export default function AdminDeputyEditor({ mode, deputyId, canWrite }) {
     return () => {
       alive = false;
     };
-  }, [mode, deputyId, deputies, convocations, form]);
+  }, [mode, deputyId, form]);
 
   // Загружаем committeeIds из текущего участия в комитетах после загрузки данных
   React.useEffect(() => {
@@ -844,17 +921,45 @@ export default function AdminDeputyEditor({ mode, deputyId, canWrite }) {
     setSaving(true);
     try {
       const values = await form.validateFields();
+      // committeeIds не привязано к видимому Form.Item — берём значение из стора формы.
+      const committeeIds = form.getFieldValue("committeeIds");
+      const receptionValue = values.receptionSchedule;
+      // Если у графика приёма в API были доп. поля (descriptionReception и т.д.) — сохраняем их.
+      // При пустом значении отправляем null, чтобы старый текст затирался (PATCH merge не стирает поля).
+      const receptionSchedule =
+        originalReceptionRef.current && typeof receptionValue === "string"
+          ? receptionValue.trim()
+            ? { ...originalReceptionRef.current, notes: receptionValue }
+            : null
+          : receptionValue;
       const bodyRaw = {
         ...values,
+        committeeIds: Array.isArray(committeeIds) ? committeeIds : [],
+        receptionSchedule,
         // The API stores biography in its description field.
         description: values.biography || "",
         bio: undefined,
       };
       const body = await enrichRelations(bodyRaw);
 
+      const persistStructureRole = async (personId) => {
+        if (!personId) return;
+        try {
+          await saveDeputyStructureRole(personId, {
+            structureType: values.structureType,
+            role: values.role,
+          });
+        } catch (e) {
+          message.warning(
+            `Тип структуры/роль не сохранены: ${e?.message || "ошибка API"}`
+          );
+        }
+      };
+
       if (mode === "create") {
         const created = await PersonsApi.create(toPersonsApiBody(body));
         const id = created?.id ?? created?._id ?? created?.personId;
+        await persistStructureRole(id);
         if (photoFile && id) {
           try {
             await PersonsApi.uploadMedia(id, photoFile);
@@ -874,6 +979,7 @@ export default function AdminDeputyEditor({ mode, deputyId, canWrite }) {
       if (!id) throw new Error("Не удалось определить ID депутата");
       await PersonsApi.patch(id, toPersonsApiBody(body));
       clearOverridesUpdate(id);
+      await persistStructureRole(id);
       if (photoFile) {
         try {
           await PersonsApi.uploadMedia(id, photoFile);
@@ -1136,28 +1242,8 @@ export default function AdminDeputyEditor({ mode, deputyId, canWrite }) {
                   allowClear
                   showSearch
                   optionFilterProp="label"
-                  options={(Array.isArray(convocations) ? convocations : [])
-                    .map((c) => {
-                      // Поддерживаем оба формата: строки и объекты
-                      if (typeof c === "string") {
-                        return { value: c, label: c };
-                      }
-                      if (c && typeof c === "object") {
-                        const id = String(c.id ?? c.name ?? "");
-                        const name = String(c.name || c.title || `Созыв ${c.id}`);
-                        return { value: id, label: name };
-                      }
-                      return null;
-                    })
-                    .filter((c) => c && c.value)}
-                  onChange={(values) => {
-                    console.log("[AdminDeputyEditor] Select convocationIds changed:", values);
-                  }}
+                  options={convocationOptions}
                 />
-              </Form.Item>
-              {/* Скрытое поле для хранения ID комитетов, в которых участвует депутат */}
-              <Form.Item name="committeeIds" style={{ display: 'none' }}>
-                <Input />
               </Form.Item>
               <Form.Item label="Тип структуры" name="structureType">
                 <Select disabled={loading || saving} placeholder="Выберите тип структуры" allowClear>
@@ -1194,13 +1280,10 @@ export default function AdminDeputyEditor({ mode, deputyId, canWrite }) {
           <div className="admin-deputy-editor__section-title">Биография</div>
           <Form.Item
             label="Биография"
+            name="biography"
             tooltip="Любой HTML: p, h1-h6, strong/em, ul/ol/li, a, img и т.д. Сохраняется как есть."
           >
             <TinyMCEEditor
-              value={biographyValue ?? ""}
-              onChange={(content) => {
-                form.setFieldsValue({ biography: content });
-              }}
               height={400}
               disabled={loading || saving}
               placeholder="Биография..."
@@ -1228,13 +1311,10 @@ export default function AdminDeputyEditor({ mode, deputyId, canWrite }) {
             <div className="admin-deputy-editor__section-title">Приём граждан</div>
             <Form.Item
               label="График приема граждан"
+              name="receptionSchedule"
               tooltip="Описание"
             >
               <TinyMCEEditor
-                value={receptionScheduleValue ?? ""}
-                onChange={(content) => {
-                  form.setFieldsValue({ receptionSchedule: content });
-                }}
                 height={300}
                 disabled={loading || saving}
                 placeholder="<p>Пн–Пт: 09:00–18:00</p>\n<p>Сб: 10:00–14:00</p>"

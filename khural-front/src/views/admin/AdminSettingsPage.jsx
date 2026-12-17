@@ -506,7 +506,9 @@ export default function AdminSettingsPage() {
                       : 0) === 0) && (
                     <tr>
                       <td colSpan={4} style={{ padding: "14px 6px", color: "#6b7280" }}>
-                        Пользователи не найдены.
+                        {userQuery.trim()
+                          ? "Пользователи не найдены по запросу."
+                          : "Сервер вернул пустой список пользователей (GET /user/find → пустой ответ). Это ошибка на стороне API — сообщите разработчику бэкенда."}
                       </td>
                     </tr>
                   )}

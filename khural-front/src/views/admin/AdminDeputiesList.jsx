@@ -698,10 +698,15 @@ export default function AdminDeputiesList({ items, busy, canWrite }) {
     {
       title: "Созыв",
       dataIndex: "convocation",
-      width: 100,
+      width: 220,
       render: (_, row) => {
-        const convs = Array.isArray(row.convocations) && row.convocations.length
-          ? row.convocations.join(", ")
+        const list = Array.isArray(row.convocations)
+          ? row.convocations
+              .map((c) => (typeof c === "string" ? c : c?.name || c?.title || c?.number || ""))
+              .filter(Boolean)
+          : [];
+        const convs = list.length
+          ? list.join(", ")
           : row.convocation || row.convocationNumber || "—";
         return convs || "—";
       },
@@ -710,7 +715,15 @@ export default function AdminDeputiesList({ items, busy, canWrite }) {
       title: "Фракция",
       dataIndex: "faction",
       width: 180,
-      render: (v) => v || "—",
+      render: (v, row) => {
+        const list = Array.isArray(row.factions)
+          ? row.factions
+              .map((f) => (typeof f === "string" ? f : f?.name || f?.title || ""))
+              .filter(Boolean)
+          : [];
+        const faction = list.length ? list.join(", ") : v || row.faction || "";
+        return faction || "—";
+      },
     },
     {
       title: "Округ",

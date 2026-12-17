@@ -626,6 +626,8 @@ export function useAdminData() {
       return convs[0] || "";
     };
     const personsEnriched = personsList.map((p) => {
+      // Если в API уже есть созывы — не перезаписываем их токенами из mapping
+      if (Array.isArray(p?.convocations) && p.convocations.length > 0) return p;
       const name = p?.fullName ?? p?.full_name ?? p?.name ?? "";
       const key = String(name).replace(/\s+/g, " ").trim().toLowerCase();
       const convocations = convByNormalizedName.get(key);

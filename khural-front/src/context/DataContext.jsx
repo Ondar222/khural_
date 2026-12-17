@@ -35,6 +35,10 @@ import { getDocumentFileUrl } from "../utils/documentFile.js";
 import { normalizeConvocationToCanonical, mapOldSiteConvocationIdToCanonical } from "../utils/convocationLabels.js";
 import { buildFactionOptions, buildDistrictOptions } from "../utils/deputyFilterOptions.js";
 import { normalizeBool } from "../utils/bool.js";
+import {
+  DEPUTY_STRUCTURE_ROLES_SETTINGS_KEY,
+  parseDeputyStructureRoles,
+} from "../utils/deputyStructureRoles.js";
 
 // Минимальный интервал между перезапросами событий при возврате на вкладку (30 сек)
 const EVENTS_TAB_REFRESH_MS = 30_000;
@@ -1620,6 +1624,16 @@ export default function DataProvider({ children, initialData = null }) {
 
         const personInfoById = personInfoMap.byId || new Map();
         const personInfoByName = personInfoMap.byName || new Map();
+        // Тип структуры и роль депутата храним в настройках сайта (в API Person их нет).
+        // Пробуем оба варианта публичного URL, как в SectionStructureApi.
+        const structureRolesRaw =
+          (await tryApiFetch(`/settings/public/${DEPUTY_STRUCTURE_ROLES_SETTINGS_KEY}`, {
+            auth: false,
+          }).catch(() => null)) ??
+          (await tryApiFetch(`/public/settings/${DEPUTY_STRUCTURE_ROLES_SETTINGS_KEY}`, {
+            auth: false,
+          }).catch(() => null));
+        const structureRolesById = parseDeputyStructureRoles(structureRolesRaw);
         const mapped = apiPersons.map((p) => {
           const externalKey = p?.externalId ? String(p.externalId) : "";
           const apiNameRaw = pick(p.fullName, p.full_name, p.name) || "";
@@ -1801,11 +1815,17 @@ export default function DataProvider({ children, initialData = null }) {
               : (Array.isArray(localResolved?.committeeIds) ? localResolved.committeeIds : undefined),
             // Дополнительные поля
             structureType: (() => {
-              const val = pick(p.structureType, p.structure_type) || localResolved?.structureType || "";
+              const stored = structureRolesById[id] || {};
+              const val =
+                pick(p.structureType, p.structure_type) ||
+                localResolved?.structureType ||
+                stored.structureType ||
+                "";
               return typeof val === "string" ? val : String(val || "");
             })(),
             role: (() => {
-              const val = pick(p.role) || localResolved?.role || "";
+              const stored = structureRolesById[id] || {};
+              const val = pick(p.role) || localResolved?.role || stored.role || "";
               return typeof val === "string" ? val : (val?.name || val?.title || String(val || ""));
             })(),
             // Сохраняем imageId и другие ID для последующей обработки

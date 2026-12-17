@@ -58,6 +58,13 @@ function normalizeStringArray(input) {
     .filter(Boolean);
 }
 
+// API ожидает массивы числовых ID (number[]), а из формы приходят строки.
+function normalizeIdArray(input) {
+  const ids = normalizeStringArray(input);
+  if (ids === undefined) return undefined;
+  return ids.map((s) => (/^\d+$/.test(s) ? Number(s) : s));
+}
+
 export function toPersonsApiBody(input) {
   const body = isObj(input) ? { ...input } : {};
 
@@ -137,27 +144,27 @@ export function toPersonsApiBody(input) {
     }
   }
   // Relations (IDs)
-  const fIds = normalizeStringArray(factionIds);
+  const fIds = normalizeIdArray(factionIds);
   if (fIds) {
     body.factionIds = fIds;
     body.faction_ids = fIds;
   }
-  const dIds = normalizeStringArray(districtIds);
+  const dIds = normalizeIdArray(districtIds);
   if (dIds) {
     body.districtIds = dIds;
     body.district_ids = dIds;
   }
-  const cIds = normalizeStringArray(convocationIds);
+  const cIds = normalizeIdArray(convocationIds);
   if (cIds !== undefined) {
     body.convocationIds = cIds;
     body.convocation_ids = cIds;
   }
-  const comIds = normalizeStringArray(committeeIds);
+  const comIds = normalizeIdArray(committeeIds);
   if (comIds !== undefined) {
     body.committeeIds = comIds;
     body.committee_ids = comIds;
   }
-  const catIds = normalizeStringArray(categoryIds);
+  const catIds = normalizeIdArray(categoryIds);
   if (catIds !== undefined) {
     body.categoryIds = catIds;
     body.category_ids = catIds;
