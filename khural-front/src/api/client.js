@@ -488,6 +488,24 @@ export async function tryApiFetch(path, options) {
   }
 }
 
+export const UsersApi = {
+  async find({ id, email, phone, many = true } = {}) {
+    const params = new URLSearchParams();
+    if (id != null && id !== "") params.set("id", String(id));
+    if (email) params.set("email", String(email));
+    if (phone) params.set("phone", String(phone));
+    params.set("many", String(many));
+    const qs = params.toString();
+    return apiFetch(`/user/find${qs ? `?${qs}` : ""}`, { method: "GET", auth: true });
+  },
+  async create(payload) {
+    return apiFetch("/user", { method: "POST", body: payload, auth: true });
+  },
+  async me() {
+    return AuthApi.me();
+  },
+};
+
 export const AuthApi = {
   async register(user) {
     // Some deployments expose only POST /user; others have /auth/register.

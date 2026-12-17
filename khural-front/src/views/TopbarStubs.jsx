@@ -17,9 +17,7 @@ export function Feedback() {
               <a href="">переданы лично</a>
             </li>
             <li>
-              <a href="https://khural.yurta.site/appeals" target="_blank" rel="noopener noreferrer">
-                отправены по «Почте России»
-              </a>
+              <span>отправлены по «Почте России»</span>
             </li>
             <li>
               <a href={GOSUSLUGI_FORM_URL} target="_blank" rel="noopener noreferrer">

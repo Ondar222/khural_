@@ -14,8 +14,8 @@ export default function Login() {
   const [loginUser, setLoginUser] = React.useState(null);
 
   const isAdminUser = React.useCallback((u) => {
-    const role = String(u?.role || "").toLowerCase();
-    return Boolean(u?.admin) || role === "admin";
+    const role = String(u?.role || "").toLowerCase().replace(/[\s-]+/g, "_");
+    return Boolean(u?.admin) || ["admin","administrator","админ","администратор","superadmin","суперадмин","root","content_manager","contentmanager","full","fullaccess","news_editor","newseditor","news","editor_news"].includes(role);
   }, []);
 
   const nextPath = React.useMemo(() => {
@@ -30,11 +30,15 @@ export default function Login() {
   const targetAfterLogin = React.useMemo(() => {
     const u = loginUser || user;
     const isAdmin = isAdminUser(u);
+    const role = String(u?.role || "").toLowerCase().replace(/[\s-]+/g, "_");
+    const isNewsOnly = ["news_editor","newseditor","news","editor_news"].includes(role);
     // If explicit next is provided, honor it, except non-admins can't be sent to /admin.
     if (nextPath && nextPath !== "/") {
       if (!isAdmin && nextPath.startsWith("/admin")) return "/cabinet/account";
+      if (isNewsOnly && nextPath.startsWith("/admin") && !nextPath.startsWith("/admin/news") && nextPath !== "/admin/profile") return "/admin/news";
       return nextPath;
     }
+    if (isNewsOnly) return "/admin/news";
     return isAdmin ? "/admin" : "/cabinet/account";
   }, [nextPath, user, loginUser, isAdminUser]);
 

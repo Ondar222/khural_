@@ -32,6 +32,13 @@ function toRoleString(role) {
   return String(role);
 }
 
+function normalizeRoleToken(value) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+}
+
 function normalizeUser(u) {
   if (!u || typeof u !== "object") return null;
   // Поддержка полей из Swagger API: surname, name, phone, email, password, role
@@ -42,13 +49,15 @@ function normalizeUser(u) {
     toRoleString(u?.role_id) ||
     toRoleString(u?.roleId) ||
     "user";
-  const normalizedRole = String(roleStr).trim().toLowerCase();
+  const normalizedRole = normalizeRoleToken(roleStr);
+  const newsEditor = ["news_editor", "newseditor", "news", "editor_news"].includes(normalizedRole);
   const adminAccess =
+    newsEditor ||
     Boolean(u?.admin) ||
     Boolean(u?.isAdmin) ||
     Boolean(u?.admin_access) ||
     Boolean(u?.role?.admin_access) ||
-    ["admin", "administrator", "админ", "администратор"].includes(normalizedRole);
+    ["admin", "administrator", "админ", "администратор", "superadmin", "суперадмин", "root", "content_manager", "contentmanager", "full", "fullaccess"].includes(normalizedRole);
   
   // Формируем полное имя из surname и name; если имя и фамилия совпадают — показываем один раз
   const last = String(lastName).trim();

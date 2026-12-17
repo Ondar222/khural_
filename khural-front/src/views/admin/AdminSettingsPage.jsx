@@ -1,8 +1,14 @@
 import React from "react";
-import { App, Button, Form, Input, Alert, Card, Space, Divider } from "antd";
+import { App, Button, Form, Input, Alert, Card, Space, Divider, Select } from "antd";
 import AdminShell from "./AdminShell.jsx";
 import { useAdminData } from "../../hooks/useAdminData.js";
-import { SettingsApi } from "../../api/client.js";
+import { SettingsApi, UsersApi } from "../../api/client.js";
+import {
+  ADMIN_ROLE_FULL,
+  ADMIN_ROLE_NEWS,
+  normalizeAdminRole,
+  adminRoleLabel,
+} from "../../utils/adminAccess.js";
 
 export default function AdminSettingsPage() {
   const adminData = useAdminData();
@@ -12,6 +18,78 @@ export default function AdminSettingsPage() {
   const [saving, setSaving] = React.useState(false);
   const [settings, setSettings] = React.useState(null);
   const [appealsEmailForm] = Form.useForm();
+
+  // Управление доступами (роли)
+  const [newUserForm] = Form.useForm();
+  const [creatingUser, setCreatingUser] = React.useState(false);
+  const [users, setUsers] = React.useState([]);
+  const [usersLoading, setUsersLoading] = React.useState(false);
+  const [userQuery, setUserQuery] = React.useState("");
+
+  const loadUsers = React.useCallback(async () => {
+    if (!adminData.isAuthenticated) return;
+    setUsersLoading(true);
+    try {
+      const data = await UsersApi.find({ many: true });
+      const list = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.items)
+          ? data.items
+          : Array.isArray(data?.users)
+            ? data.users
+            : [];
+      setUsers(list);
+    } catch (error) {
+      console.error("Failed to load users:", error);
+      message.error("Не удалось загрузить список пользователей");
+    } finally {
+      setUsersLoading(false);
+    }
+  }, [adminData.isAuthenticated, message]);
+
+  React.useEffect(() => {
+    loadUsers();
+  }, [loadUsers]);
+
+  const copyAccessHint = async (role) => {
+    const hint =
+      role === ADMIN_ROLE_FULL
+        ? 'Роль "admin" — полный доступ ко всему контенту. Выдаётся при создании пользователя (POST /api/user, поле role).'
+        : 'Роль "news_editor" — доступ только к разделу «Новости». Выдаётся при создании пользователя (POST /api/user, поле role).';
+    try {
+      await navigator.clipboard.writeText(hint);
+      message.success("Подсказка скопирована");
+    } catch {
+      message.info(hint);
+    }
+  };
+
+  const createAdminUser = async (values) => {
+    if (!adminData.isAuthenticated) {
+      message.warning("Сначала войдите в админку");
+      return;
+    }
+    try {
+      setCreatingUser(true);
+      const payload = {};
+      ["surname", "name", "email", "phone", "password", "role"].forEach((key) => {
+        const v = values[key];
+        if (v !== undefined && v !== null && String(v).trim() !== "") {
+          payload[key] = String(v).trim();
+        }
+      });
+      await UsersApi.create(payload);
+      message.success(
+        `Пользователь создан с ролью «${adminRoleLabel(payload.role)}»`
+      );
+      newUserForm.resetFields();
+      loadUsers();
+    } catch (error) {
+      message.error(error?.message || "Не удалось создать пользователя");
+    } finally {
+      setCreatingUser(false);
+    }
+  };
 
   // Загружаем настройки
   React.useEffect(() => {
@@ -254,6 +332,144 @@ export default function AdminSettingsPage() {
           </Card>
         </div>
       )}
+
+      <div style={{ marginTop: 24 }}>
+        <Card
+          title="Доступы и роли"
+          extra={
+            <Space>
+              <Button onClick={() => copyAccessHint(ADMIN_ROLE_NEWS)}>Подсказка: только новости</Button>
+              <Button onClick={() => copyAccessHint(ADMIN_ROLE_FULL)}>Подсказка: полный доступ</Button>
+            </Space>
+          }
+        >
+          <Alert
+            type="info"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message="Как это работает"
+            description={
+              <div>
+                Доступ выдаётся через роль пользователя в API. В Swagger есть создание пользователя (<code>POST /api/user</code>) с полем <code>role</code> и поиск (<code>GET /api/user/find</code>).
+                Отдельного метода изменения роли существующего пользователя в Swagger нет, поэтому роль надёжно задаётся при создании аккаунта (для существующего аккаунта — создайте новый с нужной ролью).
+                <br />
+                Рекомендуемые роли: <b>admin</b> — полный доступ ко всему контенту; <b>news_editor</b> — доступ только к разделу «Новости».
+              </div>
+            }
+          />
+
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 420px) minmax(0, 1fr)", gap: 16 }}>
+            <Card size="small" title="Создать пользователя с ролью">
+              <Form
+                form={newUserForm}
+                layout="vertical"
+                onFinish={createAdminUser}
+                initialValues={{ role: ADMIN_ROLE_NEWS }}
+              >
+                <Form.Item label="Фамилия" name="surname">
+                  <Input placeholder="Иванов" />
+                </Form.Item>
+                <Form.Item label="Имя" name="name">
+                  <Input placeholder="Иван" />
+                </Form.Item>
+                <Form.Item label="Email" name="email">
+                  <Input placeholder="editor@example.com" />
+                </Form.Item>
+                <Form.Item label="Телефон" name="phone" rules={[{ required: true, message: "Укажите телефон (требование API)" }]}>
+                  <Input placeholder="+79991234567" />
+                </Form.Item>
+                <Form.Item label="Пароль" name="password" rules={[{ required: true, message: "Введите пароль" }, { min: 6, message: "Минимум 6 символов" }]}>
+                  <Input.Password placeholder="Минимум 6 символов" />
+                </Form.Item>
+                <Form.Item label="Роль" name="role" rules={[{ required: true, message: "Выберите роль" }]}>
+                  <Select
+                    options={[
+                      { value: ADMIN_ROLE_FULL, label: "admin — полный доступ ко всему контенту" },
+                      { value: ADMIN_ROLE_NEWS, label: "news_editor — только раздел «Новости»" },
+                    ]}
+                  />
+                </Form.Item>
+                <Space>
+                  <Button type="primary" htmlType="submit" loading={creatingUser} disabled={!adminData.isAuthenticated}>
+                    Создать пользователя
+                  </Button>
+                  <Button onClick={() => newUserForm.resetFields()}>Очистить</Button>
+                </Space>
+              </Form>
+            </Card>
+
+            <Card
+              size="small"
+              title="Пользователи (поиск через API)"
+              extra={<Button onClick={loadUsers} loading={usersLoading}>Обновить</Button>}
+            >
+              <Space style={{ marginBottom: 12 }} wrap>
+                <Input
+                  placeholder="Поиск по имени / email / телефону / роли"
+                  value={userQuery}
+                  onChange={(e) => setUserQuery(e.target.value)}
+                  style={{ width: 320 }}
+                />
+                <span style={{ color: "#6b7280", fontSize: 12 }}>
+                  Источник: <code>GET /api/user/find?many=true</code>
+                </span>
+              </Space>
+              <div style={{ overflowX: "auto" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
+                  <thead>
+                    <tr style={{ textAlign: "left", borderBottom: "1px solid #e5e7eb" }}>
+                      <th style={{ padding: "8px 6px" }}>ID</th>
+                      <th style={{ padding: "8px 6px" }}>Имя</th>
+                      <th style={{ padding: "8px 6px" }}>Email</th>
+                      <th style={{ padding: "8px 6px" }}>Телефон</th>
+                      <th style={{ padding: "8px 6px" }}>Роль</th>
+                      <th style={{ padding: "8px 6px" }}>Доступ</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(Array.isArray(users) ? users : [])
+                      .filter((u) => {
+                        const q = userQuery.trim().toLowerCase();
+                        if (!q) return true;
+                        const hay = [u?.id, u?.name, u?.surname, u?.email, u?.phone, u?.role]
+                          .map((v) => String(v ?? "").toLowerCase())
+                          .join(" ");
+                        return hay.includes(q);
+                      })
+                      .slice(0, 100)
+                      .map((u) => {
+                        const role = normalizeAdminRole(u);
+                        const key = String(u?.id ?? u?.email ?? u?.phone ?? JSON.stringify(u));
+                        return (
+                          <tr key={key} style={{ borderBottom: "1px solid #f1f5f9" }}>
+                            <td style={{ padding: "8px 6px", whiteSpace: "nowrap" }}>{String(u?.id ?? "—")}</td>
+                            <td style={{ padding: "8px 6px" }}>{[u?.surname, u?.name].filter(Boolean).join(" ") || "—"}</td>
+                            <td style={{ padding: "8px 6px" }}>{u?.email || "—"}</td>
+                            <td style={{ padding: "8px 6px" }}>{u?.phone || "—"}</td>
+                            <td style={{ padding: "8px 6px" }}><code>{String(u?.role ?? "—")}</code></td>
+                            <td style={{ padding: "8px 6px" }}>{adminRoleLabel(role || u?.role)}</td>
+                          </tr>
+                        );
+                      })}
+                    {(!usersLoading && (Array.isArray(users) ? users.filter((u) => {
+                      const q = userQuery.trim().toLowerCase();
+                      if (!q) return true;
+                      const hay = [u?.id, u?.name, u?.surname, u?.email, u?.phone, u?.role].map((v) => String(v ?? "").toLowerCase()).join(" ");
+                      return hay.includes(q);
+                    }).length : 0) === 0) && (
+                      <tr>
+                        <td colSpan={6} style={{ padding: "14px 6px", color: "#6b7280" }}>
+                          Пользователи не найдены (или у API нет доступа к списку этим токеном).
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          </div>
+        </Card>
+      </div>
 
       {!adminData.canWrite && adminData.isAuthenticated ? (
         <div className="admin-card admin-card--warning" style={{ marginTop: 16 }}>

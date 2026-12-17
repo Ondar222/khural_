@@ -1,5 +1,6 @@
 import React from "react";
 import { Button } from "antd";
+import { canAccessAdminPath, normalizeAdminRole, adminRoleLabel } from "../../utils/adminAccess.js";
 import { readAdminAvatar } from "./adminAvatar.js";
 import { MoonIcon, SunIcon } from "../../components/icons/LinearIcons.jsx";
 import { useI18n } from "../../context/I18nContext.jsx";
@@ -68,6 +69,11 @@ export default function AdminShell({
 
   const isDashboard = activeKey === "dashboard";
   const topbarLabel = (ru, ty) => (lang === "ty" ? ty : ru);
+  const role = normalizeAdminRole(user);
+  const visibleNav = React.useMemo(
+    () => NAV.filter((x) => canAccessAdminPath(user, x.href)),
+    [user]
+  );
 
   return (
     <div className="admin-shell">
@@ -98,7 +104,7 @@ export default function AdminShell({
         </div>
 
         <nav className="admin-nav">
-          {NAV.map((x) => (
+          {visibleNav.map((x) => (
             <NavItem
               key={x.key}
               href={x.href}
@@ -120,7 +126,7 @@ export default function AdminShell({
             </div>
             <div className="admin-user__meta">
               <div className="admin-user__name">{user?.name || user?.email || t("adminAdministrator")}</div>
-              <div className="admin-user__role">{user?.role || "admin"}</div>
+              <div className="admin-user__role">{adminRoleLabel(role || user?.role || "admin")}</div>
             </div>
           </a>
 

@@ -10,18 +10,13 @@ function safeNextPath(next) {
   return n;
 }
 
+import { canAccessAdminPath, defaultAdminPathForUser, hasAdminAccess } from "../utils/adminAccess.js";
+
 function isAdminUser(u) {
-  if (!u) return false;
-  if (u.admin || u.isAdmin || u.admin_access || u.role?.admin_access) return true;
-  const raw = u.role ?? u.role_id ?? u.roleId ?? "";
-  const role = String(typeof raw === "object" ? raw?.name || raw?.id || raw?.role || "" : raw)
-    .trim()
-    .toLowerCase()
-    .replace(/[\s_-]+/g, "");
-  return ["admin", "administrator", "админ", "администратор", "superadmin", "суперадмин", "root"].includes(role);
+  return hasAdminAccess(u);
 }
 
-export default function RequireAdmin({ children }) {
+export default function RequireAdmin({ children, allowRoles }) {
   const { message } = App.useApp();
   const { isAuthenticated, user, authLoading } = useAuth();
   const { navigate } = useHashRoute();
@@ -45,14 +40,36 @@ export default function RequireAdmin({ children }) {
       return;
     }
 
+    const hash = typeof window !== "undefined" ? String(window.location.hash || "") : "";
+    const currentRoute =
+      typeof window !== "undefined"
+        ? hash.startsWith("#/")
+          ? hash.slice(1)
+          : window.location.pathname + window.location.search + hash
+        : "/";
+    const base = (currentRoute.split("?")[0] || "/").replace(/\/$/, "") || "/";
+
     if (!isAdminUser(user)) {
       if (!warnedRef.current) {
         warnedRef.current = true;
         message.warning("Доступ в админ-панель разрешён только администратору.");
       }
       navigate("/cabinet/account");
+      return;
     }
-  }, [isAuthenticated, user, authLoading, navigate, message]);
+
+    // Ограничение по ролям/разделам (например, редактор только новостей).
+    const allowedByRole = Array.isArray(allowRoles) && allowRoles.length > 0
+      ? allowRoles.includes(String(user?.role || "").trim().toLowerCase()) || allowRoles.includes((user?.admin ? "admin" : ""))
+      : canAccessAdminPath(user, base);
+    if (!allowedByRole) {
+      if (!warnedRef.current) {
+        warnedRef.current = true;
+        message.warning("У вашей роли нет доступа к этому разделу.");
+      }
+      navigate(defaultAdminPathForUser(user));
+    }
+  }, [isAuthenticated, user, authLoading, navigate, message, allowRoles]);
 
   if (authLoading) {
     return (
@@ -63,5 +80,15 @@ export default function RequireAdmin({ children }) {
   }
   if (!isAuthenticated) return null;
   if (!isAdminUser(user)) return null;
+  // render-time guard too
+  if (typeof window !== "undefined") {
+    const hash = String(window.location.hash || "");
+    const currentRoute = hash.startsWith("#/") ? hash.slice(1) : window.location.pathname;
+    const base = (currentRoute.split("?")[0] || "/").replace(/\/$/, "") || "/";
+    const allowedByRole = Array.isArray(allowRoles) && allowRoles.length > 0
+      ? allowRoles.includes(String(user?.role || "").trim().toLowerCase())
+      : canAccessAdminPath(user, base);
+    if (!allowedByRole) return null;
+  }
   return <>{children}</>;
 }
