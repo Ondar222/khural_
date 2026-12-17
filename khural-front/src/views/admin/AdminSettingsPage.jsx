@@ -48,26 +48,35 @@ export default function AdminSettingsPage() {
   const [usersLoading, setUsersLoading] = React.useState(false);
   const [userQuery, setUserQuery] = React.useState("");
 
+  // Нормализуем ответ /user/find в массив пользователей (формат может отличаться)
+  const extractUsersList = React.useCallback((data) => {
+    if (Array.isArray(data)) return data;
+    if (Array.isArray(data?.items)) return data.items;
+    if (Array.isArray(data?.users)) return data.users;
+    if (Array.isArray(data?.data)) return data.data;
+    if (Array.isArray(data?.result)) return data.result;
+    return [];
+  }, []);
+
   const loadUsers = React.useCallback(async () => {
     if (!adminData.isAuthenticated) return;
     setUsersLoading(true);
     try {
       const data = await UsersApi.find({ many: true });
-      const list = Array.isArray(data)
-        ? data
-        : Array.isArray(data?.items)
-          ? data.items
-          : Array.isArray(data?.users)
-            ? data.users
-            : [];
+      const list = extractUsersList(data);
+      if (list.length === 0 && data && !Array.isArray(data)) {
+        console.warn("Неизвестный формат ответа /user/find:", data);
+      }
       setUsers(list);
     } catch (error) {
       console.error("Failed to load users:", error);
-      message.error("Не удалось загрузить список пользователей");
+      message.error(
+        `Не удалось загрузить список пользователей: ${error?.message || "ошибка API"}`
+      );
     } finally {
       setUsersLoading(false);
     }
-  }, [adminData.isAuthenticated, message]);
+  }, [adminData.isAuthenticated, message, extractUsersList]);
 
   React.useEffect(() => {
     loadUsers();
@@ -87,12 +96,29 @@ export default function AdminSettingsPage() {
           payload[key] = String(v).trim();
         }
       });
-      await UsersApi.create(payload);
+      const created = await UsersApi.create(payload);
       message.success(
         `Пользователь создан с ролью «${adminRoleLabel(payload.role)}»`
       );
       newUserForm.resetFields();
-      loadUsers();
+
+      // Добавляем созданного пользователя в таблицу сразу,
+      // даже если общий список не перезагрузится
+      const createdUser =
+        created && typeof created === "object" && (created.id != null || created.email)
+          ? created
+          : null;
+      if (createdUser) {
+        setUsers((prev) => {
+          const exists = prev.some(
+            (u) => String(u?.id) === String(createdUser.id) ||
+              (createdUser.email && u?.email === createdUser.email)
+          );
+          return exists ? prev : [createdUser, ...prev];
+        });
+      } else {
+        loadUsers();
+      }
     } catch (error) {
       message.error(error?.message || "Не удалось создать пользователя");
     } finally {
@@ -434,7 +460,9 @@ export default function AdminSettingsPage() {
                                     ? role
                                     : undefined
                                 }
-                                placeholder={String(u?.role?.name ?? u?.role ?? "—")}
+                                placeholder={
+                                  typeof u?.role === "string" ? u.role : String(u?.role?.name ?? "—")
+                                }
                                 disabled={
                                   !adminData.isAuthenticated ||
                                   roleChangeBusyId === String(u?.id)
