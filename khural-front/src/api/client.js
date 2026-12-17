@@ -1937,6 +1937,16 @@ export const SettingsApi = {
    * в БД настройка хранится под ключом appeals_recipient_email (с подчёркиванием).
    */
   async getAppealsRecipientEmail() {
+    // Сначала публичный эндпоинт — он работает без авторизации и без ожидания
+    // деплоя нового GET /settings/appeals-recipient-email.
+    const pub = await apiFetch(
+      "/settings/public/appeals_recipient_email",
+      { method: "GET", auth: false }
+    ).catch(() => null);
+    const pubValue = typeof pub === "string" ? pub : pub?.value;
+    if (pubValue) return { email: String(pubValue) };
+
+    // Fallback: админский эндпоинт (появится после деплоя бэкенда)
     try {
       const data = await apiFetch("/settings/appeals-recipient-email", {
         method: "GET",
@@ -1945,13 +1955,8 @@ export const SettingsApi = {
       const value = typeof data === "string" ? data : data?.value ?? data?.email;
       return value ? { email: String(value) } : null;
     } catch (error) {
-      if (error?.status !== 404) throw error;
-      const pub = await apiFetch(
-        "/settings/public/appeals_recipient_email",
-        { method: "GET", auth: false }
-      ).catch(() => null);
-      const value = typeof pub === "string" ? pub : pub?.value;
-      return value ? { email: String(value) } : null;
+      if (error?.status === 404) return null;
+      throw error;
     }
   },
   /**

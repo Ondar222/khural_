@@ -63,14 +63,14 @@ export default function AdminSettingsPage() {
     setUsersLoading(true);
     try {
       const data = await UsersApi.find({ many: true });
+      // Логируем сырой ответ — помогает понять формат, если список пустой
+      console.info(
+        "Ответ /user/find:",
+        JSON.stringify(data)?.slice(0, 1000) || String(data)
+      );
       const list = extractUsersList(data);
-      // Ответ может прийти как объект-страница { data, meta, total, ... }
-      const meta =
-        data && !Array.isArray(data) && typeof data === "object"
-          ? { total: data.total, count: data.count, keys: Object.keys(data) }
-          : null;
       setUsers(list);
-      console.info("Загружено пользователей:", list.length, meta ? JSON.stringify(meta) : "");
+      console.info("Загружено пользователей:", list.length);
     } catch (error) {
       console.error("Failed to load users:", error);
       message.error(
