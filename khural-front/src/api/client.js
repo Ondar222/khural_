@@ -416,6 +416,14 @@ export async function apiFetch(
       errorMessage = `Метод не разрешен (405). Возможно, неправильный endpoint или метод запроса. API URL: ${url}`;
     } else if (res.status === 404) {
       errorMessage = `Endpoint не найден (404). Проверьте правильность URL API.`;
+    } else if (res.status === 409) {
+      if (Array.isArray(data?.message)) {
+        errorMessage = data.message.join(", ");
+      } else if (typeof data?.message === "string") {
+        errorMessage = data.message;
+      } else {
+        errorMessage = "Пользователь с такими данными уже существует (409).";
+      }
     } else if (res.status === 401) {
       errorMessage = data?.message || data?.error || "Токен авторизации истек. Пожалуйста, войдите заново.";
     } else if (res.status === 400) {

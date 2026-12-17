@@ -173,7 +173,17 @@ export default function AdminProfilePage() {
       const values = await appealsEmailForm.validateFields();
       setSettingsSaving(true);
 
-      await SettingsApi.setAppealsRecipientEmail(values.email);
+      // Основной способ: отдельный эндпоинт. Если его нет на сервере (404) —
+      // сохраняем через общий PATCH /settings.
+      try {
+        await SettingsApi.setAppealsRecipientEmail(values.email);
+      } catch (error) {
+        if (error?.status === 404) {
+          await SettingsApi.update({ "appeals-recipient-email": values.email });
+        } else {
+          throw error;
+        }
+      }
       message.success("Адрес электронной почты для уведомлений сохранён");
     } catch (error) {
       if (error?.errorFields) return;

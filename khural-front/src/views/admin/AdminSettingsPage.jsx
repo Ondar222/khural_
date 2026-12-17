@@ -64,10 +64,13 @@ export default function AdminSettingsPage() {
     try {
       const data = await UsersApi.find({ many: true });
       const list = extractUsersList(data);
-      if (list.length === 0 && data && !Array.isArray(data)) {
-        console.warn("Неизвестный формат ответа /user/find:", data);
-      }
+      // Ответ может прийти как объект-страница { data, meta, total, ... }
+      const meta =
+        data && !Array.isArray(data) && typeof data === "object"
+          ? { total: data.total, count: data.count, keys: Object.keys(data) }
+          : null;
       setUsers(list);
+      console.info("Загружено пользователей:", list.length, meta ? JSON.stringify(meta) : "");
     } catch (error) {
       console.error("Failed to load users:", error);
       message.error(
@@ -251,7 +254,17 @@ export default function AdminSettingsPage() {
       const values = await appealsEmailForm.validateFields();
       setSaving(true);
 
-      await SettingsApi.setAppealsRecipientEmail(values.email);
+      // Основной способ: отдельный эндпоинт. Если его нет на сервере (404) —
+      // сохраняем через общий PATCH /settings.
+      try {
+        await SettingsApi.setAppealsRecipientEmail(values.email);
+      } catch (error) {
+        if (error?.status === 404) {
+          await SettingsApi.update({ "appeals-recipient-email": values.email });
+        } else {
+          throw error;
+        }
+      }
       message.success("Адрес электронной почты для уведомлений сохранён");
     } catch (error) {
       if (error?.errorFields) return;
