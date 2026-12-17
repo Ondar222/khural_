@@ -9287,7 +9287,7 @@ body.admin-mode[data-admin-theme="light"] .admin-committee-reports__guest-notice
   justify-content: space-between;
   gap: 8px;
   min-height: 34px;
-  margin-bottom: 8px;
+  margin-bottom: 0;
 }
 .admin-dashboard__updated {
   flex: 1 1 auto;

@@ -73,13 +73,13 @@ export default function AdminDashboard({
           </Button>
         </div>
       )}
-      <p style={{ gridColumn: "1 / -1", margin: "0 0 8px", color: "#6b7280", fontSize: 13 }}>
-       
-      </p>
+
       <div className="admin-cards admin-cards--stats">
         <StatCard label={t("adminDashboardConvocations")} value={statsReady ? stats.convocations ?? 0 : "—"} href="/admin/convocations" />
         <StatCard label={t("adminDashboardCommittees")} value={statsReady ? stats.committees ?? 0 : "—"} href="/admin/committees" />
         <StatCard label={t("adminNavStructure")} value="↕" href="/admin/structure" />
+        <StatCard label={t("adminNavConvocationsDocuments")} value="→" href="/admin/convocations/documents" />
+        <StatCard label={t("adminNavCommitteeReports")} value="→" href="/admin/committee-reports" />
         <StatCard label={t("adminDashboardCommissions")} value={statsReady ? stats.commissions ?? 0 : "—"} href="/admin/commissions" />
         <StatCard label={t("adminDashboardDeputies")} value={statsReady ? stats.deputies ?? 0 : "—"} href="/admin/deputies" />
         <StatCard label={t("adminDashboardFactions")} value={factionsCount ?? "—"} href="/admin/factions" />
@@ -108,6 +108,7 @@ export default function AdminDashboard({
           value={portalsCount ?? "—"}
           href="/admin/portals"
         />
+        <StatCard label={t("adminNavSettings")} value="→" href="/admin/settings" />
         {/* <StatCard label="ENV доки" value={"—"} href="/admin/env" /> */}
       </div>
 

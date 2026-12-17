@@ -32,10 +32,14 @@ function normalizeRoleToken(value) {
 }
 
 export function normalizeAdminRole(userOrRole) {
-  const rawRole =
+  let rawRole =
     userOrRole && typeof userOrRole === "object"
-      ? (userOrRole.role ?? userOrRole.role_id ?? userOrRole.roleId ?? userOrRole.role?.name ?? "")
+      ? (userOrRole.role ?? userOrRole.role_id ?? userOrRole.roleId ?? "")
       : userOrRole;
+  // API может вернуть роль как объект { id, name } — берём имя
+  if (rawRole && typeof rawRole === "object") {
+    rawRole = rawRole.name ?? rawRole.code ?? rawRole.slug ?? "";
+  }
   const role = normalizeRoleToken(rawRole);
 
   if (NEWS_ROLE_ALIASES.has(role)) return ADMIN_ROLE_NEWS;

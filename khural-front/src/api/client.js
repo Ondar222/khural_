@@ -501,6 +501,14 @@ export const UsersApi = {
   async create(payload) {
     return apiFetch("/user", { method: "POST", body: payload, auth: true });
   },
+  // Смена роли пользователя (только для admin/deputy). role: "admin" | "news_editor" | ...
+  async updateRole(id, role) {
+    return apiFetch(`/user/${encodeURIComponent(id)}/role`, {
+      method: "PATCH",
+      body: { role },
+      auth: true,
+    });
+  },
   async me() {
     return AuthApi.me();
   },
