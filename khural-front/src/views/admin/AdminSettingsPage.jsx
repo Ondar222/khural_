@@ -191,12 +191,12 @@ export default function AdminSettingsPage() {
       if (!adminData.isAuthenticated) return;
       
       try {
-        const data = await SettingsApi.getByKey("appeals-recipient-email").catch(() => null);
+        const data = await SettingsApi.getAppealsRecipientEmail().catch(() => null);
         if (data?.email) {
           appealsEmailForm.setFieldsValue({ email: data.email });
         }
       } catch (error) {
-        // Игнорируем ошибку, если ключ не существует
+        // Игнорируем ошибку, если настройка не задана
       }
     };
 
@@ -254,17 +254,9 @@ export default function AdminSettingsPage() {
       const values = await appealsEmailForm.validateFields();
       setSaving(true);
 
-      // Основной способ: отдельный эндпоинт. Если его нет на сервере (404) —
-      // сохраняем через общий PATCH /settings.
-      try {
-        await SettingsApi.setAppealsRecipientEmail(values.email);
-      } catch (error) {
-        if (error?.status === 404) {
-          await SettingsApi.update({ "appeals-recipient-email": values.email });
-        } else {
-          throw error;
-        }
-      }
+      // Основной способ: отдельный эндпоинт. Fallback через общий PATCH /settings
+      // использует ключ appeals_recipient_email (с подчёркиванием) — как в БД.
+      await SettingsApi.saveAppealsRecipientEmail(values.email);
       message.success("Адрес электронной почты для уведомлений сохранён");
     } catch (error) {
       if (error?.errorFields) return;

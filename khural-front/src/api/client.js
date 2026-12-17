@@ -1930,6 +1930,47 @@ export const SettingsApi = {
       auth: true,
     });
   },
+  /**
+   * Чтение email уведомлений о обращениях.
+   * Основной путь: GET /settings/appeals-recipient-email (новый эндпоинт бэкенда).
+   * Fallback: публичный GET /settings/public/appeals_recipient_email —
+   * в БД настройка хранится под ключом appeals_recipient_email (с подчёркиванием).
+   */
+  async getAppealsRecipientEmail() {
+    try {
+      const data = await apiFetch("/settings/appeals-recipient-email", {
+        method: "GET",
+        auth: true,
+      });
+      const value = typeof data === "string" ? data : data?.value ?? data?.email;
+      return value ? { email: String(value) } : null;
+    } catch (error) {
+      if (error?.status !== 404) throw error;
+      const pub = await apiFetch(
+        "/settings/public/appeals_recipient_email",
+        { method: "GET", auth: false }
+      ).catch(() => null);
+      const value = typeof pub === "string" ? pub : pub?.value;
+      return value ? { email: String(value) } : null;
+    }
+  },
+  /**
+   * Запись email уведомлений о обращениях с fallback.
+   * В общем PATCH /settings ключ настройки — appeals_recipient_email (с подчёркиванием),
+   * дефисный ключ запишет значение не туда.
+   */
+  async saveAppealsRecipientEmail(email) {
+    try {
+      return await this.setAppealsRecipientEmail(email);
+    } catch (error) {
+      if (error?.status !== 404) throw error;
+      return apiFetch("/settings", {
+        method: "PATCH",
+        body: { appeals_recipient_email: email },
+        auth: true,
+      });
+    }
+  },
   /** Список ссылок на архив трансляций (публичный запрос, без auth). При 401/404 возвращает null. */
   async getBroadcastLinksPublic() {
     // Используем прямой fetch без apiFetch, чтобы избежать логов 401 в консоли браузера
