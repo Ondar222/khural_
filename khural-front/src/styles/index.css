@@ -8986,6 +8986,9 @@ body.admin-mode[data-admin-theme="light"] .admin-nav::-webkit-scrollbar-thumb {
   display: grid;
   gap: 20px;
 }
+.admin-grid > * {
+  min-width: 0;
+}
 @media (min-width: 1200px) {
   .admin-grid {
     gap: 24px;
@@ -9000,6 +9003,9 @@ body.admin-mode[data-admin-theme="light"] .admin-nav::-webkit-scrollbar-thumb {
   backdrop-filter: blur(10px) saturate(140%);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
   transition: box-shadow 0.2s ease, transform 0.2s ease;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 body.admin-mode[data-admin-theme="light"] .admin-card {
   background: rgba(255, 255, 255, 0.8);
@@ -11456,12 +11462,12 @@ body.admin-mode[data-admin-theme="dark"] .admin-card .ant-pagination-options-qui
 }
 /* Сдвигаем селектор размера страницы немного влево и добавляем отступ справа */
 body.admin-mode .admin-table .ant-pagination {
-  padding-right: 24px !important;
-  margin-right: 0 !important;
+  padding: 0 !important;
+  margin: 16px 0 4px !important;
 }
 body.admin-mode .ant-pagination-options {
   margin-right: 0 !important;
-  margin-left: 16px;
+  margin-left: 8px;
 }
 body.admin-mode .ant-pagination-options-size-changer {
   margin-right: 0;
@@ -11481,6 +11487,17 @@ body.admin-mode .ant-pagination-options-size-changer {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  row-gap: 8px;
+  padding-inline: 0;
+  overflow: visible;
+}
+.admin-card .ant-pagination > li {
+  flex: 0 0 auto;
+  max-width: 100%;
 }
 
 /* Pagination item (page number) styling */
@@ -11664,7 +11681,10 @@ body.admin-mode .ant-pagination-options-size-changer {
     margin-top: 16px;
     margin-bottom: 4px;
     justify-content: center;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    overflow: visible;
   }
 
   .admin-card .ant-pagination-item {
@@ -11701,7 +11721,10 @@ body.admin-mode .ant-pagination-options-size-changer {
   /* Compact total text */
   .admin-card .ant-pagination-total-text {
     font-size: 12px;
-    margin-right: 8px;
+    margin-right: 0;
+    width: 100%;
+    justify-content: center;
+    text-align: center;
   }
 
   /* Hide quick jumper on mobile */
@@ -11718,6 +11741,7 @@ body.admin-mode .ant-pagination-options-size-changer {
   .admin-card .ant-pagination {
     gap: 4px;
     margin-top: 12px;
+    flex-wrap: wrap;
   }
 
   .admin-card .ant-pagination-item {
@@ -11742,7 +11766,9 @@ body.admin-mode .ant-pagination-options-size-changer {
 
   .admin-card .ant-pagination-total-text {
     font-size: 11px;
-    margin-right: 4px;
+    margin-right: 0;
+    width: 100%;
+    text-align: center;
   }
 
   .admin-card .ant-pagination-item-active {

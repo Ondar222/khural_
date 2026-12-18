@@ -155,6 +155,10 @@ function normKey(v) {
     .toLowerCase();
 }
 
+function getPersonId(person) {
+  return person?.id ?? person?._id ?? person?.personId ?? "";
+}
+
 function mergeItemsWithOverrides(base, overrides) {
   const created = Array.isArray(overrides?.created) ? overrides.created : [];
   const updatedById = overrides?.updatedById && typeof overrides.updatedById === "object" ? overrides.updatedById : {};
@@ -164,20 +168,20 @@ function mergeItemsWithOverrides(base, overrides) {
   const seen = new Set();
 
   for (const it of Array.isArray(base) ? base : []) {
-    const id = String(it?.id ?? "");
+    const id = String(getPersonId(it));
     if (!id) continue;
     if (deletedIds.has(id)) continue;
     const override = updatedById[id];
-    out.push(override ? { ...it, ...override } : it);
+    out.push(override ? { ...it, ...override, id: getPersonId(override) || getPersonId(it) } : it);
     seen.add(id);
   }
 
   for (const it of created) {
-    const id = String(it?.id ?? "");
+    const id = String(getPersonId(it));
     if (!id) continue;
     if (deletedIds.has(id)) continue;
     if (seen.has(id)) continue;
-    out.push(it);
+    out.push({ ...it, id: getPersonId(it) });
     seen.add(id);
   }
 
@@ -231,9 +235,10 @@ export default function AdminDeputiesList({ items, busy, canWrite }) {
     const extra = Array.isArray(seeded) ? seeded : [];
     const byId = new Map();
     for (const it of [...base, ...extra]) {
-      const id = String(it?.id ?? it?._id ?? "");
+      const rawId = getPersonId(it);
+      const id = String(rawId);
       if (!id) continue;
-      if (!byId.has(id)) byId.set(id, it);
+      if (!byId.has(id)) byId.set(id, { ...it, id: rawId });
     }
     return mergeItemsWithOverrides(Array.from(byId.values()), overrides);
   }, [items, overrides, seeded]);
@@ -698,7 +703,7 @@ export default function AdminDeputiesList({ items, busy, canWrite }) {
     {
       title: "Созыв",
       dataIndex: "convocation",
-      width: 220,
+      width: 240,
       render: (_, row) => {
         const list = Array.isArray(row.convocations)
           ? row.convocations
@@ -708,7 +713,11 @@ export default function AdminDeputiesList({ items, busy, canWrite }) {
         const convs = list.length
           ? list.join(", ")
           : row.convocation || row.convocationNumber || "—";
-        return convs || "—";
+        return (
+          <div style={{ whiteSpace: "normal", wordBreak: "break-word", overflowWrap: "anywhere", lineHeight: 1.4 }}>
+            {convs || "—"}
+          </div>
+        );
       },
     },
     {
@@ -722,24 +731,38 @@ export default function AdminDeputiesList({ items, busy, canWrite }) {
               .filter(Boolean)
           : [];
         const faction = list.length ? list.join(", ") : v || row.faction || "";
-        return faction || "—";
+        return (
+          <div style={{ whiteSpace: "normal", wordBreak: "break-word", overflowWrap: "anywhere", lineHeight: 1.4 }}>
+            {faction || "—"}
+          </div>
+        );
       },
     },
     {
       title: "Округ",
       dataIndex: "electoralDistrict",
       width: 200,
-      render: (_, row) => row.electoralDistrict || row.electoral_district || row.district || "—",
+      render: (_, row) => {
+        const district = row.electoralDistrict || row.electoral_district || row.district || "—";
+        return (
+          <div style={{ whiteSpace: "normal", wordBreak: "break-word", overflowWrap: "anywhere", lineHeight: 1.4 }}>
+            {district}
+          </div>
+        );
+      },
     },
     {
       title: "Действия",
       key: "actions",
       width: 260,
+      align: "center",
       render: (_, row) => (
         <Space wrap>
           <Button
             disabled={!canWrite}
-            onClick={() => navigate(`/admin/deputies/edit/${encodeURIComponent(String(row.id))}`)}
+            onClick={() =>
+              navigate(`/admin/deputies/edit/${encodeURIComponent(String(getPersonId(row)))}`)
+            }
           >
             Редактировать
           </Button>
@@ -747,7 +770,7 @@ export default function AdminDeputiesList({ items, busy, canWrite }) {
             danger
             disabled={!canWrite}
             onClick={async () => {
-              const id = String(row?.id ?? "");
+              const id = String(getPersonId(row));
               if (!id) return;
               setBusyLocal(true);
               try {
@@ -762,7 +785,6 @@ export default function AdminDeputiesList({ items, busy, canWrite }) {
           >
             Удалить
           </Button>
-          {/* fdfddff */}
         </Space>
       ),
     },
@@ -799,7 +821,15 @@ export default function AdminDeputiesList({ items, busy, canWrite }) {
       </div>
 
       <div className="admin-card admin-table">
-        <Table rowKey={(r) => String(r.id)} columns={columns} dataSource={filtered} pagination={{ pageSize: 10 }} />
+        <Table
+          rowKey={(row) => String(getPersonId(row))}
+          columns={columns}
+          dataSource={filtered}
+          pagination={{ pageSize: 10, showSizeChanger: false }}
+          scroll={{ x: 1140 }}
+          size="small"
+          style={{ tableLayout: "fixed" }}
+        />
       </div>
     </div>
   );
