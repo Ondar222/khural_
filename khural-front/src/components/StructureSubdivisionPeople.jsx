@@ -1,5 +1,6 @@
 import React from "react";
 import { deputiesForSubdivision } from "../utils/deputyStructurePlacement.js";
+import { getDeputyStructureMetaRows } from "../utils/deputyStructureLabels.js";
 import { normalizeFilesUrl } from "../utils/filesUrl.js";
 import { MailIcon, PhoneIcon } from "./icons/LinearIcons.jsx";
 
@@ -50,12 +51,16 @@ export default function StructureSubdivisionPeople({
               </div>
               <div className="gov-card__name">{d.name || d.fullName}</div>
               <div className="gov-card__role">{role}</div>
-              {(phone || email) && (
-                <ul className="person-card__meta">
-                  {phone && <li><PhoneIcon size={15} /> {phone}</li>}
-                  {email && <li><MailIcon size={15} /> {email}</li>}
-                </ul>
-              )}
+              <ul className="person-card__meta">
+                {getDeputyStructureMetaRows(d).map((row) => (
+                  <li key={row.label}>
+                    <span>{row.label}:</span>
+                    <span>{row.value}</span>
+                  </li>
+                ))}
+                {phone && <li><PhoneIcon size={15} /> {phone}</li>}
+                {email && <li><MailIcon size={15} /> {email}</li>}
+              </ul>
               {d.id && (
                 <a
                   className="btn btn--primary btn--compact"

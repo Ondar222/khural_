@@ -5,6 +5,7 @@ import PersonDetail from "../components/PersonDetail.jsx";
 import SideNav from "../components/SideNav.jsx";
 import { useI18n } from "../context/I18nContext.jsx";
 import { normalizeFilesUrl } from "../utils/filesUrl.js";
+import { getDeputyStructureMetaRows, mergeDeputyStructureFields } from "../utils/deputyStructureLabels.js";
 import { formatConvocationLabelWithYears } from "../utils/convocationLabels.js";
 import { PersonsApi } from "../api/client.js";
 import { useSearchParams } from "next/navigation";
@@ -346,6 +347,13 @@ export default function Government() {
         </section>
       );
     }
+    // API Person не содержит полей структуры — добиваем их из данных DataContext
+    if (item) {
+      const localMatch = (deputies || []).find((d) => String(d?.id) === String(selected));
+      if (localMatch) {
+        mergeDeputyStructureFields(item, localMatch);
+      }
+    }
     const backParam = searchParams ? searchParams.get("back") : null;
     // If caller provided an explicit "back" target, honor it.
     // Otherwise: for deputies go to /deputies, for others go back to government section.
@@ -682,6 +690,12 @@ export default function Government() {
                         <div className="gov-card__name">{d.name}</div>
                         <div className="gov-card__role">{t("Депутат")}</div>
                         <ul className="gov-meta">
+                          {getDeputyStructureMetaRows(d).map((row) => (
+                            <li key={row.label}>
+                              <span>{row.label}:</span>
+                              <span>{row.value}</span>
+                            </li>
+                          ))}
                           {d.contacts?.phone && (
                             <li>
                               <span><PhoneIcon size={15} /></span>

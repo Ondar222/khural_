@@ -18,6 +18,7 @@ import {
   buildDistrictOptions,
 } from "../utils/deputyFilterOptions.js";
 import { formatConvocationLabelWithYears, normalizeConvocationToCanonical, mapOldSiteConvocationIdToCanonical } from "../utils/convocationLabels.js";
+import { getDeputyStructureMetaRows } from "../utils/deputyStructureLabels.js";
 import { MailIcon, PhoneIcon } from "../components/icons/LinearIcons.jsx";
 
 function deputyMatchesFaction(deputy, factionName) {
@@ -953,6 +954,12 @@ export default function DeputiesV2() {
           <div className="gov-card__name">{toDisplay(d.name)}</div>
           <div className="gov-card__role">Депутат</div>
           <ul className="gov-meta">
+            {getDeputyStructureMetaRows(d).map((row) => (
+              <li key={row.label}>
+                <span>{row.label}:</span>
+                <span>{row.value}</span>
+              </li>
+            ))}
             {d.contacts?.phone && (
               <li>
                 <span><PhoneIcon size={15} /></span>

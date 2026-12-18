@@ -116,6 +116,14 @@ export function sectionSlug(title) {
  */
 export function sectionHref(title, params) {
   const clean = String(title || "").trim();
+
+  // Каноническая страница структуры аппарата — /apparatus.
+  // Старый slug /section/struktura-apparata тоже поддерживается,
+  // но ссылки должны вести на реальную страницу, а не на пустой маршрут.
+  if (clean === "Структура Аппарата" || clean === "Структура аппарата") {
+    return "/apparatus";
+  }
+
   const slug = toSlug(clean);
   if (!slug) return "/section";
   slugToTitleRegistry.set(slug, clean);

@@ -5,6 +5,7 @@ import DataState from "../components/DataState.jsx";
 import PdfPreviewModal from "../components/PdfPreviewModal.jsx";
 import DocumentActions from "../components/DocumentActions.jsx";
 import { normalizeFilesUrl } from "../utils/filesUrl.js";
+import { getDeputyStructureMetaRows, getDeputyRoleLabel, hasDeputyStructureInfo, mergeDeputyStructureFields } from "../utils/deputyStructureLabels.js";
 import { isDocumentFileUrl } from "../utils/documentFile.js";
 import { CommitteesApi, ConvocationsApi } from "../api/client.js";
 import { toCommitteeHtml } from "../utils/committeeHtml.js";
@@ -399,7 +400,7 @@ export default function Committee() {
       const target = m.name.trim().toLowerCase();
       d = (deputies || []).find((x) => x && x.name && typeof x.name === "string" && x.name.trim().toLowerCase() === target);
     }
-    return {
+    const resolved = {
       id: d?.id || refId || (typeof m.name === "string" ? m.name : String(refId || "")),
       name:
         (d?.name && typeof d.name === "string")
@@ -421,6 +422,16 @@ export default function Committee() {
       convocation: typeof d?.convocation === "string" ? d.convocation : "",
       position: typeof d?.position === "string" ? d.position : "",
     };
+    if (d) {
+      // Поля структуры (тип, роль, подгруппа, статус, созывы) для строк карточки.
+      // Если отображаемая роль ещё не задана, берём её из справочника ролей структуры.
+      if (!String(resolved.role || "").trim()) {
+        const roleLabel = getDeputyRoleLabel(d.structureType, String(d.role || "").trim());
+        if (roleLabel) resolved.role = roleLabel;
+      }
+      mergeDeputyStructureFields(resolved, d);
+    }
+    return resolved;
   }, [deputies]);
 
   // Extract year from date string (must be before early return)
@@ -854,15 +865,22 @@ export default function Committee() {
   const leader =
     memberChairman ||
     (headName
-      ? {
-          id: headDeputy?.id || "",
-          name: headName,
-          role: memberChairman?.role || "Председатель комитета",
-          photo: memberChairman?.photo || headDeputy?.photo || "",
-          phone: memberChairman?.phone || headDeputy?.contacts?.phone || "",
-          email: memberChairman?.email || headDeputy?.contacts?.email || "",
-          address: memberChairman?.address || "",
-        }
+      ? (() => {
+          const leaderObj = {
+            id: headDeputy?.id || "",
+            name: headName,
+            role: memberChairman?.role || "Председатель комитета",
+            photo: memberChairman?.photo || headDeputy?.photo || "",
+            phone: memberChairman?.phone || headDeputy?.contacts?.phone || "",
+            email: memberChairman?.email || headDeputy?.contacts?.email || "",
+            address: memberChairman?.address || "",
+          };
+          if (headDeputy) {
+            // Поля структуры (тип, роль, подгруппа, статус, созывы) для строк карточки.
+            mergeDeputyStructureFields(leaderObj, headDeputy);
+          }
+          return leaderObj;
+        })()
       : members[0] || null);
   // Остальные члены (исключаем председателя)
   const rest = members.filter((m) => {
@@ -1103,6 +1121,14 @@ export default function Committee() {
                       <div className="person-card__name">{leader.name}</div>
                       <div className="person-card__role">{leader.role || "Председатель Комитета"}</div>
                       <ul className="person-card__meta">
+                        {hasDeputyStructureInfo(leader)
+                          ? getDeputyStructureMetaRows(leader).map((row) => (
+                              <li key={row.label}>
+                                <span>{row.label}:</span>
+                                <span>{row.value}</span>
+                              </li>
+                            ))
+                          : null}
                         {leader.phone && <li><PhoneIcon size={15} /> {leader.phone}</li>}
                         {leader.email && <li><MailIcon size={15} /> {leader.email}</li>}
                         {leader.address && <li><PinIcon size={15} /> {leader.address}</li>}
@@ -1160,6 +1186,14 @@ export default function Committee() {
                             {m.role && String(m.role).length <= 80 ? m.role : "Член комитета"}
                         </div>
                         <ul className="gov-meta">
+                          {hasDeputyStructureInfo(m)
+                            ? getDeputyStructureMetaRows(m).map((row) => (
+                                <li key={row.label}>
+                                  <span>{row.label}:</span>
+                                  <span>{row.value}</span>
+                                </li>
+                              ))
+                            : null}
                           {m.phone && (
                             <li>
                               <span><PhoneIcon size={15} /></span>

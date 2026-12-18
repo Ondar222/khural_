@@ -3,7 +3,7 @@ import { useI18n } from "../context/I18nContext.jsx";
 import { EnvironmentOutlined, MailOutlined, PhoneOutlined } from "@ant-design/icons";
 import { decodeHtmlEntities } from "../utils/html.js";
 import { normalizeFilesUrl } from "../utils/filesUrl.js";
-import { formatConvocationLabelWithYears } from "../utils/convocationLabels.js";
+import { getDeputyStructureMetaRows, hasDeputyStructureInfo } from "../utils/deputyStructureLabels.js";
 import { DocumentIcon, FolderIcon } from "./icons/LinearIcons.jsx";
 
 function stripTags(v) {
@@ -123,6 +123,11 @@ export default function PersonDetail({ item, type, backHref, committees = [] }) 
     return () => observer.disconnect();
   }, []);
 
+  // Строки структуры депутата (Статус, Созывы, Тип структуры, Роль, Подгруппа).
+  // Показываем их и для депутатов, и для «гос»-персонов, если известны поля структуры.
+  const structureRows = getDeputyStructureMetaRows(item);
+  const showStructureRows = isDeputy || hasDeputyStructureInfo(item);
+
   return (
     <section className="section person-detail">
       <div className="container">
@@ -132,7 +137,7 @@ export default function PersonDetail({ item, type, backHref, committees = [] }) 
             href={backHref}
             style={{ marginBottom: 24, display: "inline-block" }}
           >
-            {t("backToDeputiesList")}
+            {type === "dep" ? t("backToDeputiesList") : "← Назад"}
           </a>
         )}
 
@@ -170,16 +175,9 @@ export default function PersonDetail({ item, type, backHref, committees = [] }) 
                   stripTags(item.position || item.role) !== bioPlain ? (
                     <div>{stripTags(item.position || item.role)}</div>
                   ) : null}
-                  {(() => {
-                    // Обрабатываем множественные созывы (с годами по справочнику)
-                    const convocations = Array.isArray(item.convocations) && item.convocations.length
-                      ? item.convocations.map((c) => (typeof c === "string" ? c : c?.name || c?.title || String(c || "")))
-                      : ((item.convocationNumber || item.convocation) ? [String(item.convocationNumber || item.convocation)] : []);
-                    const labels = convocations.map((c) => formatConvocationLabelWithYears(c.trim()));
-                    return labels.length > 0 ? (
-                      <div>Созывы: {labels.join(", ")}</div>
-                    ) : null;
-                  })()}
+                  {showStructureRows ? structureRows.map((row) => (
+                    <div key={row.label}>{row.label}: {row.value}</div>
+                  )) : null}
                   {item.district && (
                     <div>Избирательный округ: {stripTags(item.district)}</div>
                   )}
@@ -227,6 +225,9 @@ export default function PersonDetail({ item, type, backHref, committees = [] }) 
                     <div>{stripTags(item.role)}</div>
                   ) : null}
                   {item.agency && <div>{stripTags(item.agency)}</div>}
+                  {showStructureRows ? structureRows.map((row) => (
+                    <div key={row.label}>{row.label}: {row.value}</div>
+                  )) : null}
                 </>
               )}
             </div>

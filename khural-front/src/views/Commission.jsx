@@ -4,6 +4,7 @@ import { useData } from "../context/DataContext.jsx";
 import { LEGACY_COMMISSION_COMPONENTS } from "../utils/legacyCommissionComponents.js";
 import { deputiesForSubdivision } from "../utils/deputyStructurePlacement.js";
 import { normalizeFilesUrl } from "../utils/filesUrl.js";
+import { getDeputyStructureMetaRows } from "../utils/deputyStructureLabels.js";
 import { MailIcon, PhoneIcon } from "../components/icons/LinearIcons.jsx";
 
 const COMMISSION_ROLE_LABELS = {
@@ -184,12 +185,16 @@ export default function Commission() {
                         </div>
                         <div className="gov-card__name">{d.name || d.fullName}</div>
                         <div className="gov-card__role">{role}</div>
-                        {(phone || email) && (
-                          <ul className="person-card__meta">
-                            {phone && <li><PhoneIcon size={15} /> {phone}</li>}
-                            {email && <li><MailIcon size={15} /> {email}</li>}
-                          </ul>
-                        )}
+                        <ul className="person-card__meta">
+                          {getDeputyStructureMetaRows(d).map((row) => (
+                            <li key={row.label}>
+                              <span>{row.label}:</span>
+                              <span>{row.value}</span>
+                            </li>
+                          ))}
+                          {phone && <li><PhoneIcon size={15} /> {phone}</li>}
+                          {email && <li><MailIcon size={15} /> {email}</li>}
+                        </ul>
                         {d.id && (
                           <a
                             className="btn btn--primary btn--compact"

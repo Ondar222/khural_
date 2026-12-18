@@ -2,52 +2,19 @@ import React from "react";
 import { App, Button, Input, Modal, Form, Upload, Space, Table, Select } from "antd";
 import { MinusCircleOutlined, PlusOutlined } from "@ant-design/icons";
 import TinyMCEEditor from "../../components/TinyMCEEditor.jsx";
+import { DEPUTY_STRUCTURE_TYPE_LABELS, DEPUTY_ROLE_LABELS_BY_STRUCTURE } from "../../utils/deputyStructureLabels.js";
 
-const STRUCTURE_TYPE_OPTIONS = [
-  { value: "committee", label: "Комитет" },
-  { value: "parliament_leadership", label: "Руководство парламента" },
-  { value: "commission", label: "Комиссия" },
-  { value: "apparatus", label: "Аппарат" },
-  { value: "municipal_council", label: "Совет по взаимодействию с представительными органами муниципальных образований" },
-  { value: "youth_khural", label: "Молодежный Хурал" },
-  { value: "federation_council", label: "Представительство в Совете Федерации" },
-];
-
-const ROLE_OPTIONS_BY_STRUCTURE = {
-  committee: [
-    { value: "member", label: "Член комитета" },
-    { value: "chairman", label: "Председатель комитета" },
-    { value: "vice_chairman", label: "Заместитель председателя комитета" },
-  ],
-  parliament_leadership: [
-    { value: "member", label: "Член руководства" },
-    { value: "chairman", label: "Председатель" },
-    { value: "vice_chairman", label: "Заместитель председателя" },
-  ],
-  commission: [
-    { value: "member", label: "Член комиссии" },
-    { value: "chairman", label: "Председатель комиссии" },
-    { value: "vice_chairman", label: "Заместитель председателя комиссии" },
-  ],
-  apparatus: [
-    { value: "member", label: "Член аппарата" },
-    { value: "leader", label: "Руководитель аппарата" },
-  ],
-  municipal_council: [
-    { value: "member", label: "Член совета" },
-    { value: "chairman", label: "Председатель совета" },
-    { value: "vice_chairman", label: "Заместитель председателя совета" },
-  ],
-  youth_khural: [
-    { value: "member", label: "Член Молодежного Хурала" },
-    { value: "chairman", label: "Председатель Молодежного Хурала" },
-    { value: "vice_chairman", label: "Заместитель председателя Молодежного Хурала" },
-  ],
-  federation_council: [
-    { value: "member", label: "Член представительства" },
-    { value: "leader", label: "Руководитель представительства" },
-  ],
-};
+// Опции структуры/ролей берём из общего helper, чтобы админка и сайт
+// показывали одинаковые названия.
+const STRUCTURE_TYPE_OPTIONS = Object.entries(DEPUTY_STRUCTURE_TYPE_LABELS).map(
+  ([value, label]) => ({ value, label })
+);
+const ROLE_OPTIONS_BY_STRUCTURE = Object.fromEntries(
+  Object.entries(DEPUTY_ROLE_LABELS_BY_STRUCTURE).map(([structureType, roles]) => [
+    structureType,
+    Object.entries(roles).map(([value, label]) => ({ value, label })),
+  ])
+);
 
 export default function AdminDeputies({ items, onCreate, onUpdate, onDelete, busy, canWrite }) {
   const { message } = App.useApp();

@@ -21,6 +21,7 @@ import { normalizeBool } from "../utils/bool.js";
 import DocumentActions from "../components/DocumentActions.jsx";
 import PdfPreviewModal from "../components/PdfPreviewModal.jsx";
 import StructureSubdivisionPeople from "../components/StructureSubdivisionPeople.jsx";
+import { getDeputyStructureMetaRows, mergeDeputyStructureFields, hasDeputyStructureInfo } from "../utils/deputyStructureLabels.js";
 
 // CSS для loader-анимации
 const loaderStyles = `
@@ -1455,6 +1456,12 @@ function DeputyGrid({ deputies, structureType, backHref }) {
             <div className="gov-card__name">{d.name}</div>
             <div className="gov-card__role">Депутат</div>
             <ul className="gov-meta">
+              {getDeputyStructureMetaRows(d).map((row) => (
+                <li key={row.label}>
+                  <span>{row.label}:</span>
+                  <span>{row.value}</span>
+                </li>
+              ))}
               {d.contacts?.phone && (
                 <li>
                   <span><PhoneIcon size={15} /></span>
@@ -1835,7 +1842,7 @@ function ApparatusSectionDetail({ title, backHref, navLinks, deputies }) {
       const basePhoto = normalizeFilesUrl(p.photo || "") || apiPhoto;
       if (deputy) {
         const photoSrc = resolveDeputyPhoto(deputy) || basePhoto;
-        return {
+        const merged = {
           ...p,
           photo: photoSrc || p.photo,
           contacts: {
@@ -1846,13 +1853,21 @@ function ApparatusSectionDetail({ title, backHref, navLinks, deputies }) {
           deputyId: deputy.id || p.deputyId || null,
           foundFromDeputies: true,
         };
+        // Поля структуры (тип, роль, подгруппа, статус, созывы) для строк карточки.
+        mergeDeputyStructureFields(merged, deputy);
+        return merged;
       }
-      return {
+      const fallbackDeputy = p.deputyId
+        ? (Array.isArray(deputies) ? deputies.find((d) => String(d?.id || "") === String(p.deputyId)) : null)
+        : null;
+      const mergedFallback = {
         ...p,
         photo: basePhoto || p.photo,
         deputyId: p.deputyId || null,
-        foundFromDeputies: Boolean(p.deputyId),
+        foundFromDeputies: Boolean(p.deputyId || fallbackDeputy),
       };
+      if (fallbackDeputy) mergeDeputyStructureFields(mergedFallback, fallbackDeputy);
+      return mergedFallback;
     });
   }, [people, deputies, apparatusPhotoByName]);
 
@@ -1875,6 +1890,18 @@ function ApparatusSectionDetail({ title, backHref, navLinks, deputies }) {
               <div className="grid cols-3" style={{ marginTop: 16, gap: 16, gridAutoRows: 'minmax(0, auto)' }}>
                 {mergedPeople.map((p, i) => {
                   const photoSrc = normalizeFilesUrl(p.photo || "");
+                  // Строки структуры (Статус, Созывы, Тип структуры, Роль, Подгруппа)
+                  // для карточек, где депутат найден.
+                  const deputyByName = findDeputyByName(deputies, p.name);
+                  const deputyById = p.deputyId
+                    ? (Array.isArray(deputies) ? deputies.find((d) => String(d?.id || "") === String(p.deputyId)) : null)
+                    : null;
+                  const metaSource = deputyByName || deputyById || p;
+                  const metaRows = getDeputyStructureMetaRows(metaSource).filter((row) => {
+                    // Для обычных сотрудников аппарата без данных структуры не показываем дефолтный "Действующий".
+                    if (!deputyByName && !deputyById && !hasDeputyStructureInfo(metaSource)) return false;
+                    return true;
+                  });
                   const phone = p.contacts?.phone || p.phone || "";
                   const email = p.contacts?.email || p.email || "";
                   // Всегда делаем ссылку — если депутат найден, на /government, иначе на person detail
@@ -1955,6 +1982,12 @@ function ApparatusSectionDetail({ title, backHref, navLinks, deputies }) {
                           {p.role || "Сотрудник"}
                         </div>
                         <ul className="gov-meta" style={{ gap: '4px' }}>
+                          {metaRows.map((row) => (
+                            <li key={row.label} style={{ fontSize: '13px' }}>
+                              <span>{row.label}:</span>
+                              <span>{row.value}</span>
+                            </li>
+                          ))}
                           {phone ? (
                             <li style={{ fontSize: '13px' }}>
                               <span><PhoneIcon size={13} /></span>
@@ -2143,6 +2176,11 @@ export default function SectionPage({ title: titleProp } = {}) {
       // ignore invalid URI encoding
     }
 
+    // «Структура Аппарата» — это view «Аппарат» (/apparatus).
+    if (title === "Структура Аппарата" || title === "Аппарата") {
+      return <Apparatus />;
+    }
+
     // Apparatus pages: from static seeded content or from /api/apparatus.
     const isLikelyApparatusSection =
       Boolean(APPARATUS_SECTIONS?.[title]) ||
@@ -2157,7 +2195,8 @@ export default function SectionPage({ title: titleProp } = {}) {
         staticData && Number.isInteger(personIndex) && personIndex >= 0 && personIndex < people.length
           ? people[personIndex]
           : null;
-      const sectionBackHref = sectionHref(title);
+      // Страницы подразделений аппарата ведут «Назад» на /apparatus.
+      const sectionBackHref = "/apparatus";
       if (person) {
         const item = {
           name: person.name,
@@ -2168,6 +2207,12 @@ export default function SectionPage({ title: titleProp } = {}) {
           address: person.address,
           photo: person.photo,
         };
+        // API Person не содержит полей структуры — добиваем их из данных DataContext,
+        // чтобы деталь показывала те же строки: Статус, Созывы, Тип структуры, Роль, Подгруппа.
+        const matchedDeputy = findDeputyByName(deputies, person.name);
+        if (matchedDeputy) {
+          mergeDeputyStructureFields(item, matchedDeputy);
+        }
         return (
           <section className="section section-page">
             <div className="container">
@@ -2189,7 +2234,7 @@ export default function SectionPage({ title: titleProp } = {}) {
       return (
         <ApparatusSectionDetail
           title={title}
-          backHref={sectionHref("Структура Аппарата")}
+          backHref="/apparatus"
           navLinks={navLinks}
           deputies={deputies}
         />
