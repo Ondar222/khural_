@@ -1,5 +1,5 @@
 import React from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { AboutApi } from "../api/client.js";
 import { useI18n } from "../context/I18nContext.jsx";
 import {
@@ -1791,12 +1791,21 @@ const INFO_GRANISA_ZAYAVLENIE_HOZ_HTML = granisaDocHtml({
   note: "Разрешение оформляется и выдаётся бесплатно. Заявление также можно подать через портал «Госуслуги».",
 });
 
-function getSlugFromPath() {
-  const path = typeof window !== "undefined" ? window.location.pathname || "" : "";
+/**
+ * Slug из pathname. Значение должно быть одинаковым на сервере и при первой
+ * гидратации: раньше здесь читался window.location.pathname, из-за чего сервер
+ * получал пустой slug, а клиент — реальный путь (React error #310).
+ */
+function slugFromPath(pathname) {
+  const path = String(pathname || "");
 
   // Поддерживаем оба формата: /p/:slug и /:section/:slug
   if (path.startsWith("/p/")) {
-    return decodeURIComponent(path.slice(3));
+    try {
+      return decodeURIComponent(path.slice(3));
+    } catch {
+      return path.slice(3);
+    }
   }
 
   // Для маршрутов типа /news/:slug, /deputies/:slug и т.д.
@@ -1804,7 +1813,11 @@ function getSlugFromPath() {
   const segments = path.split("/").filter(Boolean);
   if (segments.length >= 1) {
     // Возвращаем slug как "section/slug" или "slug" (например, info/finansy или opendata)
-    return decodeURIComponent(segments.join("/"));
+    try {
+      return decodeURIComponent(segments.join("/"));
+    } catch {
+      return segments.join("/");
+    }
   }
 
   return "";
@@ -1816,10 +1829,11 @@ function getSlugFromPath() {
 export default function PageBySlug({ initialSlug = "", initialPage = null }) {
   const { lang, t } = useI18n();
   const router = useRouter();
+  const pathname = usePathname();
   const adminData = useAdminData();
   const { ensureDocuments } = useData();
   const [slug, setSlug] = React.useState(() =>
-    normalizeSlugAlias(initialSlug || getSlugFromPath()),
+    normalizeSlugAlias(initialSlug || slugFromPath(pathname)),
   );
   const [page, setPage] = React.useState(initialPage || null);
   const [loading, setLoading] = React.useState(false);
@@ -1876,10 +1890,10 @@ export default function PageBySlug({ initialSlug = "", initialPage = null }) {
 
   React.useEffect(() => {
     const update = () => {
-      const currentSlug = getSlugFromPath();
+      const currentSlug = slugFromPath(pathname);
       // Устаревшие адреса комиссий (старый сайт /struct/komissii/...,
       // дубли CMS commission-data-*) — редирект на /commission?id=...
-      const legacyTarget = resolveLegacyCommissionTarget(window.location.pathname);
+      const legacyTarget = resolveLegacyCommissionTarget(pathname);
       if (legacyTarget) {
         router.replace(`${legacyTarget}${window.location.search}${window.location.hash}`);
         return;
@@ -1897,7 +1911,7 @@ export default function PageBySlug({ initialSlug = "", initialPage = null }) {
       window.removeEventListener("popstate", update);
       window.removeEventListener("app:navigate", update);
     };
-  }, [router]);
+  }, [router, pathname]);
 
   React.useEffect(() => {
     if (!slug) return;

@@ -1813,28 +1813,6 @@ function ApparatusSectionDetail({ title, backHref, navLinks, deputies }) {
     return out;
   }, [basePeople, deputyPeople]);
 
-  if (!data && deputyPeople.length === 0) {
-    if (!apparatusLoaded) {
-      return (
-        <section className="section section-page"><div className="container"><div className="card" style={{ padding: 24 }}>Загрузка...</div></div></section>
-      );
-    }
-    return (
-      <section className="section section-page">
-        <div className="container">
-          <div className="page-grid">
-            <div className="page-grid__main">
-              {backHref ? <div className="section-page__topbar"><a className="btn btn-back" href={backHref}>← Назад</a></div> : null}
-              <h1 className="no-gold-underline section-page__title">{title}</h1>
-              <div className="card" style={{ padding: 18, marginTop: 14 }}>Информация о подразделении будет добавлена.</div>
-            </div>
-            <SideNav title="Разделы" links={navLinks} />
-          </div>
-        </div>
-      </section>
-    );
-  }
-
   const mergedPeople = React.useMemo(() => {
     return people.map((p) => {
       const deputy = findDeputyByName(deputies, p.name);
@@ -1870,6 +1848,28 @@ function ApparatusSectionDetail({ title, backHref, navLinks, deputies }) {
       return mergedFallback;
     });
   }, [people, deputies, apparatusPhotoByName]);
+
+  if (!data && deputyPeople.length === 0) {
+    if (!apparatusLoaded) {
+      return (
+        <section className="section section-page"><div className="container"><div className="card" style={{ padding: 24 }}>Загрузка...</div></div></section>
+      );
+    }
+    return (
+      <section className="section section-page">
+        <div className="container">
+          <div className="page-grid">
+            <div className="page-grid__main">
+              {backHref ? <div className="section-page__topbar"><a className="btn btn-back" href={backHref}>← Назад</a></div> : null}
+              <h1 className="no-gold-underline section-page__title">{title}</h1>
+              <div className="card" style={{ padding: 18, marginTop: 14 }}>Информация о подразделении будет добавлена.</div>
+            </div>
+            <SideNav title="Разделы" links={navLinks} />
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="section section-page">
@@ -2101,6 +2101,19 @@ export default function SectionPage({ title: titleProp } = {}) {
       if (el) el.remove();
     };
   }, []);
+
+  // Хук нельзя вызывать внутри ветки с early return — держим его здесь, чтобы
+  // порядок хуков не менялся при переходах между разделами.
+  React.useEffect(() => {
+    if (!titleParam) return;
+    let decoded = titleParam;
+    try {
+      decoded = decodeURIComponent(titleParam);
+    } catch {
+      // оставляем как есть
+    }
+    if (decoded === "Молодежный Хурал") router.replace("/youth-parliament");
+  }, [titleParam, router]);
 
   const navLinks = React.useMemo(() => getApparatusNavLinks(t), [t]);
 
@@ -2652,12 +2665,7 @@ export default function SectionPage({ title: titleProp } = {}) {
     }
 
     if (title === "Молодежный Хурал") {
-      // Перенаправление на новую страницу /youth-parliament
-      React.useEffect(() => {
-        if (typeof window !== "undefined") {
-          router.replace("/youth-parliament");
-        }
-      }, [router]);
+      // Перенаправление на новую страницу /youth-parliament (эффект выше).
       return null;
     }
 

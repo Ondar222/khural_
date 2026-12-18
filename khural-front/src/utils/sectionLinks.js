@@ -68,6 +68,9 @@ const TITLE_ALIASES = new Map([
   [toSlug("Помощник заместителя Председателя ВХ (п) РТ"), "Помощник заместителя Председателя"],
   [toSlug("Помощник заместителя председателя ВХ РТ"), "Помощник заместителя Председателя"],
   [toSlug("Pomoschnik zamestitelya predsedatelya vh p rt"), "Помощник заместителя Председателя"],
+  // Старые ссылки оргсхемы Apparatus ведут на сотрудника по его должности.
+  // Приводим их к каноническому разделу, чтобы не получать пустую CMS-страницу.
+  [toSlug("Заместитель руководителя Аппарата, начальник организационного управления"), "Заместитель Руководителя Аппарата"],
 ]);
 
 const slugToTitleRegistry = new Map();
@@ -89,7 +92,8 @@ function fromSlug(slug) {
   let result = "";
   for (let i = 0; i < text.length; ) {
     let matched = false;
-    for (const [latin, cyrillic] of REVERSE_TRANSLIT) {
+    // REVERSE_TRANSLIT хранит пары [кириллица, латиница] (см. TRANSLIT).
+    for (const [cyrillic, latin] of REVERSE_TRANSLIT) {
       if (text.startsWith(latin, i)) {
         result += cyrillic;
         i += latin.length;
@@ -153,12 +157,15 @@ export function resolveSectionTitle(slug) {
     // оставляем как есть
   }
   const normalized = toSlug(decoded);
-  if (slugToTitleRegistry.has(decoded)) return slugToTitleRegistry.get(decoded);
-  if (normalized && slugToTitleRegistry.has(normalized)) return slugToTitleRegistry.get(normalized);
+  // Сначала статические, одинаковые на сервере и клиенте источники — реестр
+  // заполняется в рантайме и на сервере живёт между запросами, поэтому его
+  // приоритет над алиасами давал бы разный заголовок при гидратации.
   const alias = TITLE_ALIASES.get(decoded) || TITLE_ALIASES.get(normalized);
   if (alias) return alias;
   const known = KNOWN_TITLES.find((title) => toSlug(title) === normalized || toSlug(title) === decoded);
   if (known) return known;
+  if (slugToTitleRegistry.has(decoded)) return slugToTitleRegistry.get(decoded);
+  if (normalized && slugToTitleRegistry.has(normalized)) return slugToTitleRegistry.get(normalized);
   // Fallback: transliterate slug back to title, but avoid exposing raw latin garbage as a "section".
   const recovered = fromSlug(decoded);
   const looksLikeLatinSlug = /^[a-z0-9\-_\s]+$/i.test(decoded) && /[a-z]/i.test(decoded);
