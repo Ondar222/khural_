@@ -20,6 +20,7 @@ import Apparatus from "./Apparatus.jsx";
 import { normalizeBool } from "../utils/bool.js";
 import DocumentActions from "../components/DocumentActions.jsx";
 import PdfPreviewModal from "../components/PdfPreviewModal.jsx";
+import StructureSubdivisionPeople from "../components/StructureSubdivisionPeople.jsx";
 
 // CSS для loader-анимации
 const loaderStyles = `
@@ -255,30 +256,15 @@ function SectionCmsDetail({ title, noGoldUnderline }) {
             <h1 className={titleClass}>{translatedTitle}</h1>
             <div className="card" style={{ padding: 24, marginTop: 20 }}>
               <p style={{ marginTop: 0, marginBottom: 16 }}>
-                Раздел «{translatedTitle}» пока не заполнен. Вы можете создать страницу в админке.
+                Раздел «{translatedTitle}» не найден или временно недоступен.
               </p>
               <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-                <a
-                  href={`/admin/pages/create?title=${encodeURIComponent(title)}`}
-                  className="btn btn--primary"
-                >
-                  Создать страницу в админке
+                <a href="/section" className="btn btn--primary">
+                  Перейти к структуре
                 </a>
-                <a href="/admin/pages" className="btn">
-                  Перейти в админку страниц
+                <a href="/" className="btn">
+                  На главную
                 </a>
-              </div>
-              <div
-                style={{
-                  marginTop: 20,
-                  padding: 16,
-                  background: "#f9fafb",
-                  borderRadius: 8,
-                  fontSize: 14,
-                  color: "#6b7280",
-                }}
-              >
-                <strong>Рекомендуемый slug:</strong> <code>{cmsSlug}</code>
               </div>
             </div>
           </div>
@@ -1749,8 +1735,78 @@ function ApparatusSectionDetail({ title, backHref, navLinks, deputies }) {
     return null;
   }, [apparatusStructure, title]);
 
+  // Deputies assigned in admin to structure "Аппарат" should appear on the public page.
+  const deputyPeople = React.useMemo(() => {
+    const list = Array.isArray(deputies) ? deputies : [];
+    const out = [];
+    const seen = new Set();
+    for (const d of list) {
+      if (!d) continue;
+      if (String(d.structureType || "").trim() !== "apparatus") continue;
+      const role = String(d.role || "").trim();
+      const position = String(d.position || "").trim();
+      const subdivision = String(d.structureSubdivision || d.subdivision || d.unit || "").trim();
+      let matches = false;
+      if (subdivision) {
+        // Explicit admin assignment to a specific apparatus subgroup/section.
+        matches = apparatusTitlesMatch(subdivision, title);
+      } else if (role === "leader") {
+        matches = apparatusTitlesMatch(title, "Руководитель Аппарата");
+      } else if (role === "member") {
+        matches = position ? apparatusTitlesMatch(position, title) : false;
+      } else {
+        matches = position ? apparatusTitlesMatch(position, title) : false;
+      }
+      if (!matches) continue;
+      const name = String(d.name || d.fullName || "").trim();
+      const key = apparatusNameKey(name) || String(d.id || "");
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      out.push({
+        name,
+        role: getDeputyTitle(d, "apparatus") || position || "Сотрудник",
+        phone: d.contacts?.phone || d.phoneNumber || d.phone || "",
+        email: d.contacts?.email || d.email || "",
+        address: d.address || "",
+        photo: resolveDeputyPhoto(d) || "",
+        deputyId: d.id,
+      });
+    }
+    // Stable order: leaders first, then by name.
+    out.sort((a, b) => {
+      const ra = roleRank("apparatus", a?.role === "Руководитель аппарата" ? "leader" : "member");
+      const rb = roleRank("apparatus", b?.role === "Руководитель аппарата" ? "leader" : "member");
+      if (ra !== rb) return ra - rb;
+      return String(a.name || "").localeCompare(String(b.name || ""), "ru");
+    });
+    return out;
+  }, [deputies, title]);
+
   const data = staticData || apiMatch;
-  if (!data) {
+  const basePeople = Array.isArray(data?.people) ? data.people : [];
+  const people = React.useMemo(() => {
+    // Merge admin-assigned deputies (structureType=apparatus) with static/API people.
+    // Deputies take precedence when names match.
+    if (!deputyPeople.length) return basePeople;
+    const byName = new Map();
+    const out = [];
+    const push = (p) => {
+      if (!p) return;
+      const key = apparatusNameKey(p.name);
+      if (key && byName.has(key)) {
+        const idx = byName.get(key);
+        out[idx] = { ...out[idx], ...p };
+        return;
+      }
+      if (key) byName.set(key, out.length);
+      out.push(p);
+    };
+    deputyPeople.forEach(push);
+    basePeople.forEach(push);
+    return out;
+  }, [basePeople, deputyPeople]);
+
+  if (!data && deputyPeople.length === 0) {
     if (!apparatusLoaded) {
       return (
         <section className="section section-page"><div className="container"><div className="card" style={{ padding: 24 }}>Загрузка...</div></div></section>
@@ -1771,7 +1827,6 @@ function ApparatusSectionDetail({ title, backHref, navLinks, deputies }) {
       </section>
     );
   }
-  const people = Array.isArray(data.people) ? data.people : [];
 
   const mergedPeople = React.useMemo(() => {
     return people.map((p) => {
@@ -1788,15 +1843,15 @@ function ApparatusSectionDetail({ title, backHref, navLinks, deputies }) {
             phone: deputy.contacts?.phone || deputy.phoneNumber || deputy.phone || p.phone || "",
             email: deputy.contacts?.email || deputy.email || p.email || "",
           },
-          deputyId: deputy.id,
+          deputyId: deputy.id || p.deputyId || null,
           foundFromDeputies: true,
         };
       }
       return {
         ...p,
         photo: basePhoto || p.photo,
-        deputyId: null,
-        foundFromDeputies: false,
+        deputyId: p.deputyId || null,
+        foundFromDeputies: Boolean(p.deputyId),
       };
     });
   }, [people, deputies, apparatusPhotoByName]);
@@ -2651,6 +2706,12 @@ export default function SectionPage({ title: titleProp } = {}) {
                     </a>
                   ))}
                 </div>
+                <StructureSubdivisionPeople
+                  deputies={deputies}
+                  structureType="municipal_council"
+                  target={COUNCIL_BASE_TITLE}
+                  title="Состав Совета"
+                />
               </div>
               <SideNav loadPages={true} autoSection={true} />
             </div>
@@ -2838,6 +2899,12 @@ export default function SectionPage({ title: titleProp } = {}) {
                       <p><strong>Руководитель:</strong> {g.leader}</p>
                       {g.deputyLeader ? <p><strong>Заместитель:</strong> {g.deputyLeader}</p> : null}
                       <p><strong>Члены группы:</strong> {Array.isArray(g.members) ? g.members.join("; ") : g.members}</p>
+                      <StructureSubdivisionPeople
+                        deputies={deputies}
+                        structureType="municipal_council"
+                        target={`ГРУППА № ${g.num}`}
+                        title="Депутаты в группе"
+                      />
                     </div>
                   ))}
                 </div>

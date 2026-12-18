@@ -1828,6 +1828,15 @@ export default function DataProvider({ children, initialData = null }) {
               const val = pick(p.role) || localResolved?.role || stored.role || "";
               return typeof val === "string" ? val : (val?.name || val?.title || String(val || ""));
             })(),
+            structureSubdivision: (() => {
+              const stored = structureRolesById[id] || {};
+              const val =
+                pick(p.structureSubdivision, p.structure_subdivision, p.subdivision, p.unit) ||
+                localResolved?.structureSubdivision ||
+                stored.subdivision ||
+                "";
+              return typeof val === "string" ? val : String(val || "");
+            })(),
             // Сохраняем imageId и другие ID для последующей обработки
             imageId: p.imageId || p.image_id || p.image?.id || p.image?.imageId || p.image?.image_id || undefined,
             image_id: p.image_id || p.imageId || undefined,

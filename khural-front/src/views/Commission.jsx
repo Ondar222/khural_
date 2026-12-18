@@ -2,6 +2,15 @@ import React from "react";
 import SideNav from "../components/SideNav.jsx";
 import { useData } from "../context/DataContext.jsx";
 import { LEGACY_COMMISSION_COMPONENTS } from "../utils/legacyCommissionComponents.js";
+import { deputiesForSubdivision } from "../utils/deputyStructurePlacement.js";
+import { normalizeFilesUrl } from "../utils/filesUrl.js";
+import { MailIcon, PhoneIcon } from "../components/icons/LinearIcons.jsx";
+
+const COMMISSION_ROLE_LABELS = {
+  chairman: "Председатель комиссии",
+  vice_chairman: "Заместитель председателя комиссии",
+  member: "Член комиссии",
+};
 
 // Маппинг id -> компонент (для комиссий без контента из админки)
 
@@ -57,7 +66,7 @@ function CommissionContentFromData({ commission }) {
 }
 
 export default function Commission() {
-  const { commissions } = useData();
+  const { commissions, deputies } = useData();
   const [id, setId] = React.useState(null);
 
   React.useEffect(() => {
@@ -85,6 +94,12 @@ export default function Commission() {
         : null,
     [id, commissions]
   );
+
+  const assignedDeputies = React.useMemo(() => {
+    const title = String(commissionFromData?.name || commissionFromData?.title || "");
+    if (!title) return [];
+    return deputiesForSubdivision(deputies, "commission", title);
+  }, [commissionFromData, deputies]);
 
   const LegacyComponent = id ? LEGACY_COMMISSION_COMPONENTS[id] : null;
   const useDataContent =
@@ -146,6 +161,49 @@ export default function Commission() {
             ) : (
               <p>Здесь будет содержимое страницы «{title}». Добавьте его в админ-панели.</p>
             )}
+            {assignedDeputies.length > 0 ? (
+              <div style={{ marginTop: 28 }}>
+                <h3 style={{ marginTop: 0 }}>Состав комиссии</h3>
+                <div className="grid cols-3" style={{ gap: 16 }}>
+                  {assignedDeputies.map((d, idx) => {
+                    const photo = normalizeFilesUrl(d.photo || "");
+                    const phone = d.contacts?.phone || d.phone || "";
+                    const email = d.contacts?.email || d.email || "";
+                    const role =
+                      COMMISSION_ROLE_LABELS[String(d.role || "").trim()] ||
+                      d.position ||
+                      "Член комиссии";
+                    return (
+                      <div key={d.id || idx} className="gov-card">
+                        <div className="gov-card__top">
+                          {photo ? (
+                            <img className="gov-card__avatar" src={photo} alt="" loading="lazy" />
+                          ) : (
+                            <div className="gov-card__avatar" aria-hidden="true" />
+                          )}
+                        </div>
+                        <div className="gov-card__name">{d.name || d.fullName}</div>
+                        <div className="gov-card__role">{role}</div>
+                        {(phone || email) && (
+                          <ul className="person-card__meta">
+                            {phone && <li><PhoneIcon size={15} /> {phone}</li>}
+                            {email && <li><MailIcon size={15} /> {email}</li>}
+                          </ul>
+                        )}
+                        {d.id && (
+                          <a
+                            className="btn btn--primary btn--compact"
+                            href={`/government?type=dep&id=${encodeURIComponent(d.id)}`}
+                          >
+                            Подробнее
+                          </a>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
           </div>
           <SideNav />
         </div>

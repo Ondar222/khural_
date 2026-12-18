@@ -23,6 +23,13 @@ import {
   getConvocationNumber,
 } from "../utils/convocationIdentity.js";
 import { MailIcon, PhoneIcon, PinIcon, GlobeIcon } from "../components/icons/LinearIcons.jsx";
+import { deputiesForSubdivision, normalizeStructureTitle } from "../utils/deputyStructurePlacement.js";
+
+const COMMITTEE_ROLE_LABELS = {
+  chairman: "Председатель комитета",
+  vice_chairman: "Заместитель председателя комитета",
+  member: "Член комитета",
+};
 
 function normalizeCommitteeTitle(value) {
   return String(value ?? "")
@@ -805,8 +812,34 @@ export default function Committee() {
     return result;
   }, [committee, reports, agendas, extractYear]);
 
+  // Deputies attached in admin to this committee via "Подгруппа" also become members.
+  const assignedCommitteeMembers = React.useMemo(() => {
+    const title = committee ? String(committee.name || committee.title || "") : "";
+    if (!title) return [];
+    return deputiesForSubdivision(deputies, "committee", title).map((d) => ({
+      personId: d.id,
+      name: d.name || d.fullName || "",
+      role: COMMITTEE_ROLE_LABELS[String(d.role || "").trim()] || d.position || "Член комитета",
+      photo: normalizeFilesUrl(d.photo || ""),
+      phone: d.contacts?.phone || d.phone || "",
+      email: d.contacts?.email || d.email || "",
+      address: d.address || "",
+    }));
+  }, [committee, deputies]);
+
   // Resolve members only if committee exists
-  const members = committee ? ((committee.members || []).map(resolveMember).filter(Boolean)) : [];
+  const members = React.useMemo(() => {
+    if (!committee) return [];
+    const raw = [...(Array.isArray(committee.members) ? committee.members : []), ...assignedCommitteeMembers];
+    const byKey = new Map();
+    for (const item of raw) {
+      const resolved = resolveMember(item);
+      if (!resolved) continue;
+      const key = resolved.id || normalizeStructureTitle(resolved.name) || `member-${byKey.size}`;
+      if (!byKey.has(key) || !resolved.name) byKey.set(key, resolved);
+    }
+    return Array.from(byKey.values());
+  }, [committee, assignedCommitteeMembers, resolveMember]);
   // Председатель комитета: приоритет — председатель из данных админки (head) или член комитета
   // с ролью «Председатель»; только если председателя не нашли — первого члена комитета (fallback).
   const headName = String(committee?.head || "").trim();

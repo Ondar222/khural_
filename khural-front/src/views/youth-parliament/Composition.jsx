@@ -2,9 +2,12 @@ import React from "react";
 import { useI18n } from "../../context/I18nContext.jsx";
 import SideNav from "../../components/SideNav.jsx";
 import { ArrowLeftOutlined } from "@ant-design/icons";
+import { useData } from "../../context/DataContext.jsx";
+import StructureSubdivisionPeople from "../../components/StructureSubdivisionPeople.jsx";
 
 export default function YouthParliamentComposition() {
   const { lang } = useI18n();
+  const { deputies } = useData();
 
   const backText = lang === "ty" 
     ? "Эглири" 
@@ -110,6 +113,13 @@ export default function YouthParliamentComposition() {
                     </li>
                   ))}
                 </ol>
+
+                <StructureSubdivisionPeople
+                  deputies={deputies}
+                  structureType="youth_khural"
+                  target="Состав Молодежного Хурала"
+                  title="Депутаты, прикреплённые к составу"
+                />
 
                 <div style={{ marginTop: "32px" }}>
                   <p style={{ fontWeight: 600 }}>2. Опубликовать настоящее постановление на официальном сайте Верховного Хурала (парламента) Республики Тыва.</p>

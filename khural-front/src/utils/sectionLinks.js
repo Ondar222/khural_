@@ -32,6 +32,8 @@ const KNOWN_TITLES = [
   "Первый помощник Председателя",
   "Помощник Председателя",
   "Помощник заместителя Председателя",
+  "Помощник заместителя Председателя ВХ (п) РТ",
+  "Помощник заместителя председателя ВХ РТ",
   "Организационное управление",
   "Информационно-аналитическое управление",
   "Государственно-правовое управление",
@@ -62,6 +64,12 @@ const KNOWN_TITLES = [
   "Повестки заседаний Совета",
 ];
 
+const TITLE_ALIASES = new Map([
+  [toSlug("Помощник заместителя Председателя ВХ (п) РТ"), "Помощник заместителя Председателя"],
+  [toSlug("Помощник заместителя председателя ВХ РТ"), "Помощник заместителя Председателя"],
+  [toSlug("Pomoschnik zamestitelya predsedatelya vh p rt"), "Помощник заместителя Председателя"],
+]);
+
 const slugToTitleRegistry = new Map();
 
 function toSlug(title) {
@@ -76,7 +84,7 @@ function toSlug(title) {
 }
 
 function fromSlug(slug) {
-  const text = String(slug || "").replace(/-+/g, " ").trim();
+  const text = String(slug || "").replace(/-+/g, " ").trim().toLowerCase();
   if (!text) return "";
   let result = "";
   for (let i = 0; i < text.length; ) {
@@ -136,8 +144,18 @@ export function resolveSectionTitle(slug) {
   } catch {
     // оставляем как есть
   }
+  const normalized = toSlug(decoded);
   if (slugToTitleRegistry.has(decoded)) return slugToTitleRegistry.get(decoded);
-  const known = KNOWN_TITLES.find((title) => toSlug(title) === decoded);
+  if (normalized && slugToTitleRegistry.has(normalized)) return slugToTitleRegistry.get(normalized);
+  const alias = TITLE_ALIASES.get(decoded) || TITLE_ALIASES.get(normalized);
+  if (alias) return alias;
+  const known = KNOWN_TITLES.find((title) => toSlug(title) === normalized || toSlug(title) === decoded);
   if (known) return known;
-  return fromSlug(decoded);
+  // Fallback: transliterate slug back to title, but avoid exposing raw latin garbage as a "section".
+  const recovered = fromSlug(decoded);
+  const looksLikeLatinSlug = /^[a-z0-9\-_\s]+$/i.test(decoded) && /[a-z]/i.test(decoded);
+  if (looksLikeLatinSlug && recovered && !/[А-Яа-яЁё]/.test(recovered)) {
+    return "";
+  }
+  return recovered;
 }

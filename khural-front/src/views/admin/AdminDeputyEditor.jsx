@@ -19,6 +19,7 @@ import {
   formatConvocationLabelWithYears,
   mapOldSiteConvocationIdToCanonical,
 } from "../../utils/convocationLabels.js";
+import { COUNCIL_GROUPS } from "../../data/councilSovete.js";
 
 function pickFirstLink(v) {
   if (!v) return "";
@@ -104,6 +105,56 @@ const ROLE_OPTIONS_BY_STRUCTURE = {
     { value: "leader", label: "Руководитель представительства" },
   ],
 };
+
+const APPARATUS_SUBDIVISION_OPTIONS = [
+  "Руководитель Аппарата",
+  "Заместитель Руководителя Аппарата",
+  "Первый помощник Председателя",
+  "Помощник Председателя",
+  "Помощник заместителя Председателя",
+  "Организационное управление",
+  "Государственно-правовое управление",
+  "Управление делами",
+  "Информационно-аналитическое управление",
+  "Управление финансов, бухгалтерского учета и отчетности",
+  "Отдел технического и программного обеспечения",
+  "Отдел кадров и государственной службы",
+].map((label) => ({ value: label, label }));
+
+const STATIC_SUBDIVISION_OPTIONS = {
+  parliament_leadership: [
+    "Председатель Верховного Хурала (парламента) Республики Тыва",
+    "Заместитель Председателя Верховного Хурала (парламента) Республики Тыва",
+  ],
+  municipal_council: [
+    "Совет по взаимодействию с представительными органами муниципальных образований",
+    "Президиум Совета",
+    "Структура Совета Хуралов",
+    "Персональный состав ГРУПП",
+    "Повестки заседаний Совета",
+    ...COUNCIL_GROUPS.map((g) => `ГРУППА № ${g.num}`),
+  ],
+  youth_khural: [
+    "Положение Молодежного Хурала",
+    "Состав Молодежного Хурала",
+    "Отчеты Молодежного Хурала",
+    "Контакты",
+    "Повестки заседаний сессий Молодежного Хурала",
+    'Проект "Дуза"',
+    "Регламент Молодежного Хурала",
+  ],
+};
+
+function toOptions(values) {
+  return Array.from(new Set((Array.isArray(values) ? values : []).map((v) => String(v || "").trim()).filter(Boolean)))
+    .map((label) => ({ value: label, label }));
+}
+
+function entityTitle(item, fallback = "") {
+  if (!item) return fallback;
+  if (typeof item === "string") return item.trim() || fallback;
+  return String(item.name || item.title || item.fullName || item.label || fallback).trim();
+}
 
 function getLocalDeputyById(list, id) {
   const arr = Array.isArray(list) ? list : [];
@@ -240,6 +291,12 @@ function normalizeInitial(d) {
     isActive: isActive !== undefined ? Boolean(isActive) : true,
     structureType: row.structureType || row.structure_type || "",
     role: row.role || "",
+    structureSubdivision:
+      row.structureSubdivision ||
+      row.structure_subdivision ||
+      row.subdivision ||
+      row.unit ||
+      "",
     // API can store HTML as escaped text; decode so admin sees real tags (<p>..</p>).
     biography: htmlFromPlainText(decodeHtmlEntities(biographyRaw)),
     email: row.email || row.contacts?.email || "",
@@ -263,7 +320,7 @@ function getConvocationOptionLabel(convocation) {
 export default function AdminDeputyEditor({ mode, deputyId, canWrite }) {
   const { message } = App.useApp();
   const { navigate } = useHashRoute();
-  const { reload, deputies, factions, districts, committees, convocations, setFactions } = useData();
+  const { reload, deputies, factions, districts, committees, commissions, convocations, setFactions } = useData();
   const [form] = Form.useForm();
   const [loading, setLoading] = React.useState(mode === "edit");
   const [saving, setSaving] = React.useState(false);
@@ -301,6 +358,29 @@ export default function AdminDeputyEditor({ mode, deputyId, canWrite }) {
     () => buildDistrictOptions(districts, deputies),
     [districts, deputies]
   );
+
+  // Подгруппы зависят от выбранного типа структуры. Списки берём из данных сайта,
+  // чтобы в админке можно было привязать депутата к конкретной странице/подразделению.
+  const subdivisionOptions = React.useMemo(() => {
+    if (!structureType) return [];
+    if (structureType === "apparatus") return APPARATUS_SUBDIVISION_OPTIONS;
+    if (structureType === "committee") {
+      return toOptions((Array.isArray(committees) ? committees : []).map((c) => entityTitle(c)).filter(Boolean));
+    }
+    if (structureType === "commission") {
+      return toOptions((Array.isArray(commissions) ? commissions : []).map((c) => entityTitle(c)).filter(Boolean));
+    }
+    if (STATIC_SUBDIVISION_OPTIONS[structureType]) {
+      return toOptions(STATIC_SUBDIVISION_OPTIONS[structureType]);
+    }
+    return [];
+  }, [structureType, committees, commissions]);
+  const subdivisionLabel = structureType === "apparatus"
+    ? "Подгруппа (подразделение аппарата)"
+    : "Подгруппа";
+  const subdivisionPlaceholder = structureType === "apparatus"
+    ? "Выберите подразделение аппарата"
+    : "Выберите подгруппу";
 
   // Опции созывов: value = ID из API (как в convocationIds), label = название.
   // Если API-справочник ещё не загружен — fallback на строковые названия из DataContext.
@@ -816,6 +896,9 @@ export default function AdminDeputyEditor({ mode, deputyId, canWrite }) {
         if (src && typeof src === "object") {
           if (!src.structureType && storedRole.structureType) src.structureType = storedRole.structureType;
           if (!src.role && storedRole.role) src.role = storedRole.role;
+          if (!src.structureSubdivision && (storedRole.subdivision || storedRole.unit)) {
+            src.structureSubdivision = storedRole.subdivision || storedRole.unit;
+          }
         }
         // Запоминаем исходный объект графика приёма, чтобы не потерять его поля при сохранении
         const receptionSource = src?.receptionSchedule ?? src?.reception_schedule ?? null;
@@ -902,7 +985,22 @@ export default function AdminDeputyEditor({ mode, deputyId, canWrite }) {
     const allowed = new Set((ROLE_OPTIONS_BY_STRUCTURE[structureType] || []).map((o) => o.value));
     const current = form.getFieldValue("role");
     if (current && !allowed.has(current)) form.setFieldValue("role", undefined);
-  }, [structureType, form]);
+    const allowedSubdivisions = new Set(
+      (structureType === "apparatus"
+        ? APPARATUS_SUBDIVISION_OPTIONS
+        : structureType === "committee"
+          ? toOptions((Array.isArray(committees) ? committees : []).map((c) => entityTitle(c)).filter(Boolean))
+          : structureType === "commission"
+            ? toOptions((Array.isArray(commissions) ? commissions : []).map((c) => entityTitle(c)).filter(Boolean))
+            : toOptions(STATIC_SUBDIVISION_OPTIONS[structureType] || [])
+      ).map((o) => o.value)
+    );
+    const sub = form.getFieldValue("structureSubdivision");
+    // Сбрасываем подгруппу только если у новой структуры она недоступна.
+    if (sub && allowedSubdivisions.size > 0 && !allowedSubdivisions.has(sub)) {
+      form.setFieldValue("structureSubdivision", undefined);
+    }
+  }, [structureType, committees, commissions, form]);
 
   const clearOverridesUpdate = React.useCallback((id) => {
     const key = String(id || "");
@@ -948,6 +1046,7 @@ export default function AdminDeputyEditor({ mode, deputyId, canWrite }) {
           await saveDeputyStructureRole(personId, {
             structureType: values.structureType,
             role: values.role,
+            subdivision: values.structureSubdivision,
           });
         } catch (e) {
           message.warning(
@@ -1270,6 +1369,22 @@ export default function AdminDeputyEditor({ mode, deputyId, canWrite }) {
                     </Select.Option>
                   ))}
                 </Select>
+              </Form.Item>
+            ) : null}
+            {subdivisionOptions.length > 0 ? (
+              <Form.Item
+                label={subdivisionLabel}
+                name="structureSubdivision"
+                tooltip="Выберите конкретную подгруппу/подразделение. Это определяет, где депутат появится на сайте."
+              >
+                <Select
+                  disabled={loading || saving}
+                  placeholder={subdivisionPlaceholder}
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  options={subdivisionOptions}
+                />
               </Form.Item>
             ) : null}
             {/* Комитеты задаются через блок "Участие в комитетах" (созыв → комитет → роль) */}

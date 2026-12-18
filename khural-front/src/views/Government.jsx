@@ -11,6 +11,7 @@ import { useSearchParams } from "next/navigation";
 import { MailIcon, PhoneIcon, BuildingIcon, ClockIcon } from "../components/icons/LinearIcons.jsx";
 import { STRUCTURE_SECTION_LINKS } from "../data/sectionMenus.js";
 import { sectionHref } from "../utils/sectionLinks.js";
+import StructureSubdivisionPeople from "../components/StructureSubdivisionPeople.jsx";
 
 function nonBlank(x) {
   return x != null && String(x).trim() !== "";
@@ -540,6 +541,18 @@ export default function Government() {
                       </div>
                     ))}
                   </div>
+                  <StructureSubdivisionPeople
+                    deputies={deputies}
+                    structureType="parliament_leadership"
+                    target="Председатель Верховного Хурала (парламента) Республики Тыва"
+                    title="Председатель Верховного Хурала"
+                  />
+                  <StructureSubdivisionPeople
+                    deputies={deputies}
+                    structureType="parliament_leadership"
+                    target="Заместитель Председателя Верховного Хурала (парламента) Республики Тыва"
+                    title="Заместители Председателя Верховного Хурала"
+                  />
                   <div className="orgv2__strip">
                     <span className="pill pill--solid">{t("Фракция Единая Россия")}</span>
                     <span className="pill pill--solid">{t("Фракция ЛДПР")}</span>
