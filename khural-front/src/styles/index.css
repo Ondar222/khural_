@@ -356,23 +356,28 @@ a {
 }
 .main-nav {
   display: none;
-  gap: 14px;
+  gap: 10px 14px;
   font-weight: 600;
-  font-size: 13px; 
+  font-size: 13px;
 }
-/* TU (TYV): keep header links compact (avoid stretched spacing) */
+/* Desktop nav: allow wrapping to a second row when there are many items */
 @media (min-width: 960px) {
-  html[data-lang="tyv"] .main-nav {
+  .main-nav {
     justify-content: flex-start;
-    gap: 10px;
-    flex-wrap: wrap; /* avoid horizontal overflow that clips dropdown menus */
-    font-size: 13px;
-    min-width: 0; /* allow shrink inside flex row */
+    flex-wrap: wrap;
+    align-content: flex-start;
+    row-gap: 8px;
+    column-gap: 14px;
+    min-width: 0;
     overflow: visible;
+    flex: 1 1 420px; /* allows nav to take space and wrap to 2nd row instead of overflowing */
   }
-  /* In case any global styles set flex: 1 on children, force compact items */
-  html[data-lang="tyv"] .main-nav > * {
+  .main-nav > * {
     flex: 0 0 auto;
+  }
+  html[data-lang="tyv"] .main-nav {
+    gap: 8px 10px;
+    font-size: 13px;
   }
 
   /* Slightly compact brand area for TY on desktop to fit menu */
@@ -689,10 +694,11 @@ a {
     gap: 12px;
   }
   .main-nav {
-    gap: 10px;
+    gap: 8px 10px;
     font-size: 13px;
     flex-shrink: 1;
     min-width: 0;
+    flex-wrap: wrap;
   }
   
   /* Для тувинского языка */

@@ -328,6 +328,20 @@ function findPageBySlug(pages, slug) {
   return null;
 }
 
+function findPageContextBySlug(pages, slug, parent = null) {
+  const target = normalizePageSlug(slug);
+  if (!target) return null;
+  const list = Array.isArray(pages) ? pages : [];
+  for (const page of list) {
+    if (normalizePageSlug(page?.slug) === target) {
+      return { page, parent, siblings: list };
+    }
+    const childMatch = findPageContextBySlug(page?.children, target, page);
+    if (childMatch) return childMatch;
+  }
+  return null;
+}
+
 // Фильтрует страницы по разделу (section). Возвращает НОВЫЕ объекты и не мутирует входные данные.
 function filterPagesBySection(pages, section) {
   if (!section) return pages;
@@ -391,10 +405,11 @@ function SideNavContent({
     () => applyPagesOverridesToTree(Array.isArray(pagesTree) ? pagesTree : []),
     [pagesTree]
   );
-  const currentCmsPage = React.useMemo(
-    () => findPageBySlug(pagesTreeWithOverrides, currentPageSlug),
+  const currentCmsContext = React.useMemo(
+    () => findPageContextBySlug(pagesTreeWithOverrides, currentPageSlug),
     [pagesTreeWithOverrides, currentPageSlug]
   );
+  const currentCmsPage = currentCmsContext?.page || null;
 
   // Сырой путь из URL и путь, нормализованный через алиасы slug
   // (/about/districts → /info/iokrug). Нормализованный путь используется для
@@ -412,6 +427,7 @@ function SideNavContent({
     if (section) return section; // Явно указанный section имеет приоритет
 
     const pathname = canonicalPathname;
+    const slugPath = currentPageSlug ? `/${String(currentPageSlug).replace(/^\/+/, "")}` : "";
 
     // Сопоставляем пути с разделами
     const sectionMap = {
@@ -466,13 +482,13 @@ function SideNavContent({
     };
 
     for (const [pattern, sectionName] of Object.entries(sectionMap)) {
-      if (new RegExp(pattern).test(pathname)) {
+      if (new RegExp(pattern).test(pathname) || (slugPath && new RegExp(pattern).test(slugPath))) {
         return sectionName;
       }
     }
 
     return null;
-  }, [autoSection, section, route]);
+  }, [autoSection, section, route, currentPageSlug, canonicalPathname]);
 
   // Автоматически определяем заголовок на основе раздела и конкретной страницы
   const autoTitle = React.useMemo(() => {
@@ -679,6 +695,7 @@ function SideNavContent({
     : t(autoTitle);
 
   // Подписи CMS-страниц, которые нужно перевести в тувинской версии.
+  // Добавляем боковые меню: для текущего раздела показываем дочерние страницы.
   const menuLabelCandidates = React.useMemo(() => {
     if (!loadPages || !Array.isArray(pagesTree) || pagesTree.length === 0) return [];
     const filtered = currentPageSlug
@@ -690,6 +707,7 @@ function SideNavContent({
     for (const page of filtered) {
       const info = pickMenuLabelInfo(page, locale, { prefer: "menu" });
       if (!info.localized && info.label) labels.push(info.label);
+      // Show children as side menu entries
       for (const child of Array.isArray(page?.children) ? page.children : []) {
         const childInfo = pickMenuLabelInfo(child, locale, { prefer: "submenu" });
         if (!childInfo.localized && childInfo.label) labels.push(childInfo.label);
@@ -708,12 +726,13 @@ function SideNavContent({
   const pagesLinks = React.useMemo(() => {
     if (!loadPages || !Array.isArray(pagesTree) || pagesTree.length === 0) return [];
     if (currentPageSlug) {
+      // Only child pages/sections of this page.
       const children = Array.isArray(currentCmsPage?.children) ? currentCmsPage.children : [];
-      return pagesToLinks(children, locale, translateMenuLabel);
+      return children.length > 0 ? pagesToLinks(children, locale, translateMenuLabel) : [];
     }
-    const filtered = detectedSection ? filterPagesBySection(pagesTree, detectedSection) : pagesTree;
-    return pagesToLinks(applyPagesOverridesToTree(filtered), locale, translateMenuLabel);
-  }, [loadPages, pagesTree, currentPageSlug, currentCmsPage, detectedSection, locale, translateMenuLabel]);
+    const sectionFiltered = detectedSection ? filterPagesBySection(pagesTreeWithOverrides, detectedSection) : pagesTreeWithOverrides;
+    return pagesToLinks(sectionFiltered, locale, translateMenuLabel);
+  }, [loadPages, pagesTree, pagesTreeWithOverrides, currentPageSlug, currentCmsPage, detectedSection, locale, translateMenuLabel]);
 
   // Загружаем страницы из админки, если loadPages = true
   React.useEffect(() => {
@@ -806,11 +825,7 @@ function SideNavContent({
     }
 
     if (currentPageSlug) {
-      if (detectedSection === 'about' || detectedSection === 'common') {
-        return pagesLinks.length
-          ? [...defaultLinksAbout, ...pagesLinks]
-          : defaultLinksAbout;
-      }
+      // CMS page: show only this page's child sections.
       return pagesLinks;
     }
 

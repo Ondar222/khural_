@@ -119,7 +119,17 @@ export default function AdminFactionsPage() {
       );
       setItems(rows);
       setSectionLayout(layout);
-      setContextFactions(rows.map((row) => row.name));
+      // Merge with existing context factions to avoid count flicker (don't drop API/context-only items)
+      setContextFactions((prev) => {
+        const next = [...(Array.isArray(prev) ? prev : []), ...rows.map((row) => row.name)];
+        const seen = new Set();
+        return next.filter((name) => {
+          const key = factionNameKey(name);
+          if (!key || seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+      });
     } finally {
       setLoading(false);
     }

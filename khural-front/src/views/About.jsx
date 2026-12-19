@@ -2,10 +2,12 @@ import React from "react";
 import SideNav from "../components/SideNav.jsx";
 import { useData } from "../context/DataContext.jsx";
 import { useI18n } from "../context/I18nContext.jsx";
-import { getStructureCommittees } from "../utils/sectionStructureItems.js";
+import { getStructureCommittees, buildSectionStructureItems } from "../utils/sectionStructureItems.js";
 import { ABOUT_SECTION_LINKS, STRUCTURE_SECTION_LINKS } from "../data/sectionMenus.js";
 import { sectionHref } from "../utils/sectionLinks.js";
 import { useHashRoute } from "../Router.jsx";
+import { SectionStructureApi } from "../api/client.js";
+import { normalizeSectionStructureLayout, SECTION_STRUCTURE_UPDATED_EVENT } from "../utils/sectionStructureLayout.js";
 
 function getCommitteeTitle(c) {
   if (!c || typeof c !== "object") return "";
@@ -13,11 +15,93 @@ function getCommitteeTitle(c) {
 }
 
 export default function About() {
-  const { committees, commissions, government } = useData();
+  const { committees, commissions, government, factions: structureFactions } = useData();
   // NOTE: government is used to link Chairman in the structure diagram.
   const { t } = useI18n();
   const { route } = useHashRoute();
   const [activeTab, setActiveTab] = React.useState("general"); // general | structure
+  const [rawStructureLayout, setRawStructureLayout] = React.useState(null);
+
+  React.useEffect(() => {
+    let active = true;
+    const onLayoutUpdate = (event) => {
+      if (active) setRawStructureLayout(event?.detail ?? null);
+    };
+    window.addEventListener(SECTION_STRUCTURE_UPDATED_EVENT, onLayoutUpdate);
+    SectionStructureApi.getPublic()
+      .then((response) => {
+        if (active) setRawStructureLayout(response);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      window.removeEventListener(SECTION_STRUCTURE_UPDATED_EVENT, onLayoutUpdate);
+    };
+  }, []);
+
+  const structureItems = React.useMemo(
+    () => buildSectionStructureItems({ committees, commissions, government, factions: structureFactions }),
+    [committees, commissions, government, structureFactions]
+  );
+  const structureLayout = React.useMemo(
+    () => normalizeSectionStructureLayout(rawStructureLayout, structureItems),
+    [rawStructureLayout, structureItems]
+  );
+  const structureItemsById = React.useMemo(
+    () => new Map(structureItems.map((item) => [String(item.id), item])),
+    [structureItems]
+  );
+  const renderStructureGroup = (groupKey) => {
+    const ids = structureLayout?.groups?.[groupKey] || [];
+    const defaultVisible = structureLayout?.defaults?.[groupKey] || [];
+    const visibleIds = ids.length ? ids : defaultVisible;
+    return visibleIds
+      .map((id) => structureItemsById.get(String(id)))
+      .filter(Boolean)
+      .map((item) => {
+        if (item.id === "committee-section") {
+          return (
+            <a key={item.id} className="org__item org__item--blue" href={item.href || sectionHref("Комитеты")}>
+              {t(item.label)}
+            </a>
+          );
+        }
+        if (item.kind === "committee") {
+          return (
+            <a key={item.id} className="org__item org__item--green" href={item.href}>
+              {t(item.label)}
+            </a>
+          );
+        }
+        if (item.kind === "faction") {
+          const name = String(item.label || "").replace(/^Фракция\s*/i, "").trim();
+          return (
+            <a key={item.id} className="org__item org__item--blue" href={item.href}>
+              Фракция<br />{name}
+            </a>
+          );
+        }
+        if (item.id === "apparatus") {
+          return (
+            <a key={item.id} className="org__item org__item--xl org__item--blue" href={item.href || "/apparatus"}>
+              {t(item.label)}
+            </a>
+          );
+        }
+        if (item.id === "chairperson") {
+          return (
+            <a key={item.id} className="org__item org__item--blue org__item--xl" href={item.href || "#"}>
+              {t(item.label)}
+            </a>
+          );
+        }
+        return (
+          <a key={item.id} className="org__item org__item--blue" href={item.href || "#"}>
+            {t(item.label)}
+          </a>
+        );
+      });
+  };
 
   const aboutQuery = new URLSearchParams((route || "").split("?")[1] || "");
   const isStructureTab = aboutQuery.get("tab") === "structure";
@@ -239,100 +323,25 @@ export default function About() {
 
               <div className="org org--khural">
                 <div className="org__row org__row--center">
-                  {(() => {
-                    const chairman = (government || []).find(
-                      (g) =>
-                        g &&
-                        g.role &&
-                        typeof g.role === "string" &&
-                        g.role.toLowerCase().includes("председатель")
-                    );
-                    if (chairman && chairman.id) {
-                      return (
-                        <a
-                          className="org__item org__item--blue org__item--xl"
-                          href={`/government?type=gov&id=${encodeURIComponent(chairman.id)}`}
-                        >
-                        {t("Председатель Верховного Хурала (парламента) Республики Тыва")}
-                        </a>
-                      );
-                    }
-                    return (
-                      <div className="org__item org__item--blue org__item--xl">
-                      {t("Председатель Верховного Хурала (парламента) Республики Тыва")}
-                      </div>
-                    );
-                  })()}
+                  {renderStructureGroup("leadership")}
                 </div>
-                {/* Factions row */}
                 <div className="org__row org__row--factions" id="focus-factions">
-                  {["Единая Россия", "КПРФ", "ЛДПР", "Новые люди"].map((f) => (
-                    <a
-                      key={f}
-                      className="org__item org__item--blue"
-                      href={`/deputies?faction=${encodeURIComponent(f)}`}
-                    >
-                      Фракция
-                      <br />
-                      {f}
-                    </a>
-                  ))}
+                  {renderStructureGroup("factions")}
                 </div>
-                {/* Three column zone: committees on the left, commissions/councils on right */}
                 <div className="org__row org__row--cols4">
                   <div className="org__col" id="focus-committees">
-                    <a
-                      className="org__item org__item--blue"
-                      href={sectionHref("Комитеты")}
-                    >
-                      {t("Комитеты Верховного Хурала (парламента) Республики Тыва")}
-                    </a>
-                    {getStructureCommittees(committees).map((c) => (
-                      <a
-                        key={c.id}
-                        className="org__item org__item--green"
-                        href={`/committee?id=${encodeURIComponent(c.id)}`}
-                      >
-                        {getCommitteeTitle(c)}
-                      </a>
-                    ))}
+                    {renderStructureGroup("committees")}
                   </div>
                   <div className="org__col">
-                    <a
-                      className="org__item org__item--blue"
-                      href="/commission?id=mezhregionalnye-svyazi"
-                    >
-                      {t("Комитет Верховного Хурала (парламента) Республики Тыва по межрегиональным связям")}
-                    </a>
-                    <a className="org__item org__item--blue" href="/commission?id=smi-obshestvo">
-                      {t("Комитет Верховного Хурала (парламента) Республики Тыва по взаимодействию со средствами массовой информации и общественными организациями")}
-                    </a>
+                    {renderStructureGroup("relatedCommittees")}
                   </div>
                   <div className="org__col org__col--span2" id="focus-commissions">
-                    {(Array.isArray(commissions) ? commissions : []).map((item) => {
-                      const rawName = item.name;
-                      const nameText =
-                        typeof rawName === "string" && /<[^>]+>/.test(rawName)
-                          ? rawName.replace(/<[^>]*>/g, "").trim() || rawName
-                          : rawName;
-                      return (
-                        <a
-                          key={item.id}
-                          className="org__item org__item--blue"
-                          href={`/commission?id=${item.id}`}
-                        >
-                          {t(nameText)}
-                        </a>
-                      );
-                    })}
+                    {renderStructureGroup("commissions")}
                   </div>
                 </div>
-                {/* Councils anchor (same visual area for now) */}
                 <div id="focus-councils" style={{ height: 1 }} />
                 <div className="org__row org__row--center">
-                  <a className="org__item org__item--xl org__item--blue" href="/apparatus">
-                    {t("Аппарат Верховного Хурала (парламента) Республики Тыва")}
-                  </a>
+                  {renderStructureGroup("apparatus")}
                 </div>
               </div>
 

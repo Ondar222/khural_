@@ -32,10 +32,8 @@ function getLocalDateKey(d) {
 }
 
 export default function CalendarPage() {
-  const { events, reloadEvents } = useData();
-  React.useEffect(() => {
-    reloadEvents();
-  }, [reloadEvents]);
+  const { events } = useData();
+  // Calendar events are already loaded by DataContext; avoid re-querying on every mount.
   const dateParam = React.useMemo(() => {
     if (typeof window === "undefined") return "";
     const q = new URLSearchParams(typeof window !== "undefined" ? window.location.search || "" : "");

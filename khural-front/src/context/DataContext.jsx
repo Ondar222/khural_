@@ -296,15 +296,28 @@ function ensureUniqueIds(items) {
   });
 }
 
+const _jsonCache = new Map();
+const JSON_CACHE_TTL = 60_000; // 1 minute cache for static JSON files
+
 async function fetchJson(path) {
+  const key = String(path || "");
+  const now = Date.now();
+  const cached = _jsonCache.get(key);
+  if (cached && (now - cached.ts) < JSON_CACHE_TTL) {
+    return cached.data;
+  }
   try {
     const res = await fetch(path, { cache: "no-cache" });
     if (!res.ok) throw new Error("Failed " + path);
-    return await res.json();
+    const data = await res.json();
+    _jsonCache.set(key, { ts: now, data });
+    return data;
   } catch (e) {
     if (env.DEV) {
       console.warn("Data load error", path, e);
     }
+    // Return stale cache on error if available
+    if (cached?.data) return cached.data;
     return [];
   }
 }
@@ -1997,10 +2010,12 @@ export default function DataProvider({ children, initialData = null }) {
     markLoading("structure", true);
     fetchJson("/data/structure.json")
       .then((s) => {
-        // Merge (API can be incomplete; structure.json is our baseline)
-        setFactions((prev) =>
-          normalizeStringList([...(Array.isArray(prev) ? prev : []), ...(s?.factions || [])])
-        );
+        // Merge only as fallback: don't let static structure.json override API-provided factions.
+        setFactions((prev) => {
+          const current = normalizeStringList(Array.isArray(prev) ? prev : []);
+          if (current.length > 0) return current;
+          return normalizeStringList([...(s?.factions || [])]);
+        });
         setDistricts((prev) =>
           normalizeStringList([...(Array.isArray(prev) ? prev : []), ...(s?.districts || [])])
         );

@@ -50,15 +50,17 @@ export default function AdminConvocationsEditor({
     try {
       if (!found) return;
       // API использует поле "name" (например, "VII созыв" / "Созыв VII" / "VII")
+      // Read stats from multiple possible locations (API shape may vary)
+      const stats = found.stats || found.stat || {};
       form.setFieldsValue({
-        number: extractNumber(found.number || found.name || ""),
-        name: found.name || "",
-        description: found.description || "",
-        years: found.years || "",
-        deputies: found.stats?.deputies ?? null,
-        laws: found.stats?.laws ?? null,
-        resolutions: found.stats?.resolutions ?? null,
-        isActive: normalizeBool(found.isActive, true),
+        number: extractNumber(found.number || found.name || found.roman || ""),
+        name: found.name || found.title || "",
+        description: found.description || found.content || "",
+        years: found.years || found.period || found.year || "",
+        deputies: stats?.deputies ?? found.deputies ?? found.deputyCount ?? null,
+        laws: stats?.laws ?? found.laws ?? found.lawCount ?? null,
+        resolutions: stats?.resolutions ?? found.resolutions ?? found.resolutionCount ?? null,
+        isActive: normalizeBool(found.isActive, normalizeBool(found.is_active, true)),
       });
     } finally {
       setLoading(false);
@@ -73,6 +75,12 @@ export default function AdminConvocationsEditor({
       const number = String(values.number || "").trim();
       const name = String(values.name || "").trim() || number;
       const isActive = normalizeBool(values.isActive, true);
+      const years = String(values.years || "").trim();
+      const stats = Object.fromEntries(
+        ["deputies", "laws", "resolutions"]
+          .filter((key) => values[key] != null && values[key] !== "")
+          .map((key) => [key, Number(values[key])])
+      );
       const payload = {
         name,
         number,
@@ -80,15 +88,10 @@ export default function AdminConvocationsEditor({
         isActive,
         // Some deployments expect snake_case
         is_active: isActive,
+        // Ensure years and stats are always sent (even if empty) so backend doesn't keep stale values
+        years: years || null,
+        stats: Object.keys(stats).length > 0 ? stats : { deputies: null, laws: null, resolutions: null },
       };
-      const years = String(values.years || "").trim();
-      if (years) payload.years = years;
-      const stats = Object.fromEntries(
-        ["deputies", "laws", "resolutions"]
-          .filter((key) => values[key] != null && values[key] !== "")
-          .map((key) => [key, Number(values[key])])
-      );
-      if (Object.keys(stats).length > 0) payload.stats = stats;
       if (mode === "create") {
         await onCreate?.(payload);
         message.success("Созыв создан");

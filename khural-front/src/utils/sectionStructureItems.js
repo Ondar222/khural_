@@ -6,6 +6,7 @@ const FACTIONS = [
   ["faction:kprf", "КПРФ"],
   ["faction:ldpr", "ЛДПР"],
   ["faction:novye-lyudi", "Новые люди"],
+  ["faction:spravedlennaya", "Справедливая Россия"], // 5th faction (may be disabled)
 ];
 
 function factionName(value) {

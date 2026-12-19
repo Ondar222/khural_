@@ -1,7 +1,7 @@
 import { decodeHtmlEntities } from "./html.js";
 
 /** Официальные фракции Верховного Хурала (текущий созыв). */
-export const OFFICIAL_FACTIONS = ["Единая Россия", "КПРФ", "ЛДПР", "Новые люди"];
+export const OFFICIAL_FACTIONS = ["Единая Россия", "КПРФ", "ЛДПР", "Новые люди", "Справедливая Россия"];
 
 /** Извлекает названия фракций из текста биографии. */
 export function getFactionsFromBio(bioRaw) {
@@ -17,6 +17,7 @@ export function getFactionsFromBio(bioRaw) {
     "КПРФ",
     "ЛДПР",
     "Новые люди",
+    "Справедливая Россия",
     "Единая Тыва",
   ];
   const lower = text.toLowerCase();

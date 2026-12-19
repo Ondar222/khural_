@@ -155,9 +155,13 @@ export default function AdminPagesV2Create({ canWrite, onDone }) {
       : title;
     if (!menuTitleEditedRef.current) form.setFieldValue("menuTitle", title);
     if (!submenuTitleEditedRef.current) form.setFieldValue("submenuTitle", menuTitle);
-    const currentLeaf = form.getFieldValue("slugLeaf");
-    if (currentLeaf) return;
-    form.setFieldValue("slugLeaf", slugify(title));
+    // Always auto-generate slug from title unless user manually edited slug
+    const currentLeaf = String(form.getFieldValue("slugLeaf") || "");
+    const autoFromPrev = slugify(String(form.getFieldValue("title") || ""));
+    // If slug is empty or still matches previous auto value, update it
+    if (!currentLeaf || currentLeaf === autoFromPrev) {
+      form.setFieldValue("slugLeaf", slugify(title));
+    }
   }, [form]);
 
   const onMenuTitleChange = React.useCallback((event) => {
